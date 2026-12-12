@@ -1,0 +1,1530 @@
+<!--
+  Choco Editor: an unofficial web editor for the M-VAVE Chocolate MIDI footswitch.
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Based on chocolate-cli (GPL-3.0). Written with the help of AI (Claude, by Anthropic).
+  Provided AS IS, WITHOUT ANY WARRANTY; use it at your own risk. Not affiliated with M-VAVE.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choco Editor – an unofficial editor for the M-VAVE Chocolate footswitch</title>
+<style>
+  :root { --pa:#3be0a8; --pb:#5cc8ff; --pc:#ffcf5c; --pd:#ff8fa3; color-scheme:dark; --fondo:#0e1311; --panel:#161e1a; --panel2:#1b2621; --borde:#2a3b34; --texto:#e3f2ea; --suave:#97b0a4; --acento:#3be0a8; --acento-t:#04130d; --aviso:#ffcf5c; --error:#ff8585; --radio:12px; }
+  @media (prefers-color-scheme: light) { :root:not([data-tema]) { --fondo:#f2f6f4; --panel:#ffffff; --panel2:#f6faf8; --borde:#cadbd3; --texto:#14231c; --suave:#506a5f; --acento:#0a8f63; --acento-t:#ffffff; --aviso:#8a5d00; --error:#b3261e; --sombra:0 1px 2px rgba(20,35,28,.08), 0 8px 24px rgba(20,35,28,.08); --pa:#0a8f63; --pb:#0b72a8; --pc:#a86a00; --pd:#c2335a; color-scheme:light; } }
+  :root[data-tema=claro] { --fondo:#f2f6f4; --panel:#ffffff; --panel2:#f6faf8; --borde:#cadbd3; --texto:#14231c; --suave:#506a5f; --acento:#0a8f63; --acento-t:#ffffff; --aviso:#8a5d00; --error:#b3261e; --sombra:0 1px 2px rgba(20,35,28,.08), 0 8px 24px rgba(20,35,28,.08); --pa:#0a8f63; --pb:#0b72a8; --pc:#a86a00; --pd:#c2335a; color-scheme:light; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { scroll-padding-top:90px; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-size:1.25rem; margin:0; } h2 { font-size:1.1rem; margin:0; } h3 { margin:0; }
+  .nota { color:var(--suave); font-size:.9rem; margin:4px 0; }
+  .etiqueta { display:inline-block; padding:1px 8px; border-radius:99px; border:1px solid var(--acento); color:var(--acento); font-size:.75rem; margin-left:8px; vertical-align:middle; }
+  :focus-visible { outline:3px solid var(--acento); outline-offset:2px; }
+  select, button, input, textarea { font:inherit; color:var(--texto); background:var(--fondo); border:1px solid var(--borde); border-radius:8px; padding:7px 11px; min-height:38px; }
+  select { max-width:100%; } input[type=number] { width:78px; } input[type=text] { min-width:0; }
+  input[type=file] { max-width:100%; min-width:0; padding:5px 8px; }
+  code { overflow-wrap:anywhere; }
+  textarea { width:100%; min-height:220px; font-family:ui-monospace, monospace; font-size:.85rem; }
+  button { cursor:pointer; } button:hover:not(:disabled) { border-color:var(--acento); } button:disabled { opacity:.45; cursor:not-allowed; }
+  button.primario { background:var(--acento); color:var(--acento-t); border-color:var(--acento); font-weight:600; }
+  button.peligro { border-color:var(--error); color:var(--error); }
+  label { color:var(--suave); font-size:.9rem; }
+  .fila { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
+  .estado { margin-top:12px; padding:10px 14px; border-radius:8px; background:var(--panel2); border:1px solid var(--borde); white-space:pre-wrap; word-break:break-word; }
+  .ok { color:var(--acento); } .aviso { color:var(--aviso); } .error { color:var(--error); }
+
+  /* sticky top bar: connection */
+  .barra { position:sticky; top:0; z-index:10; background:var(--panel); border-bottom:1px solid var(--borde); padding:10px 24px; display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; }
+  .barra .marca { display:flex; align-items:center; }
+  .barra .conexion { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-left:auto; }
+  .barra select { max-width:230px; }
+  .chip { padding:3px 12px; border-radius:99px; border:1px solid var(--borde); color:var(--suave); font-size:.85rem; white-space:nowrap; }
+  .chip.conectada { border-color:var(--acento); color:var(--acento); }
+
+  .pagina { padding:20px 24px 60px; }
+  .arriba { display:grid; grid-template-columns:minmax(0, 1fr) 380px; align-items:stretch; }
+  @media (max-width:1100px) { .arriba { grid-template-columns:minmax(0, 1fr); } }
+  .zona > section { margin-bottom:20px; }
+  .arriba { gap:0; padding:0; }
+  .arriba > div { padding:18px; min-width:0; }
+  .arriba > div + div { border-left:1px solid var(--borde); }
+  @media (max-width:1100px) { .arriba > div + div { border-left:0; border-top:1px solid var(--borde); } }
+  .arriba, .zona { margin-bottom:0; }
+  .barra-cambios { position:sticky; bottom:0; z-index:9; margin-bottom:20px; box-shadow:0 -8px 20px rgba(0,0,0,.35); max-height:50vh; overflow:auto; padding:12px 18px; }
+  .fila-cambios { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; } .fila-cambios h2 { margin-right:2px; } .relleno { flex:1; }
+  section, .caja { background:var(--panel); border:1px solid var(--borde); border-radius:var(--radio); padding:18px; margin-bottom:20px; }
+  .titulo { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin-bottom:8px; }
+  .titulo .nota { margin:0; }
+  .vacio { text-align:center; padding:34px 18px; }
+  .vacio h2 { font-size:1.3rem; margin-bottom:8px; }
+
+  /* presets: first */
+  .activo { display:flex; flex-wrap:wrap; gap:6px 24px; font-size:1.05rem; }
+  .tarjetas { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:12px; margin-top:14px; }
+  .tarjeta { border:1px solid var(--borde); border-radius:10px; padding:14px; background:var(--panel2); display:flex; flex-direction:column; gap:10px; }
+  .tarjeta.activa { border-color:var(--acento); box-shadow:0 0 0 1px var(--acento) inset; }
+  .tarjeta h3 { font-size:1.05rem; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .insignia { font-size:.75rem; color:var(--acento); border:1px solid var(--acento); border-radius:99px; padding:0 8px; }
+  .resumen-perfil { display:flex; flex-direction:column; gap:3px; font-size:.82rem; color:var(--texto); font-variant-numeric:tabular-nums; }
+  .resumen-perfil span { color:var(--suave); font-size:.74rem; margin:0 2px 0 6px; }
+  .resumen-perfil b { color:var(--acento); display:inline-block; width:1.1em; }
+  .tarjeta .acciones { display:flex; flex-wrap:wrap; gap:6px; }
+  .tarjeta .acciones button { padding:4px 10px; min-height:32px; font-size:.88rem; }
+
+  /* buttons: second level, full width */
+  .zona { display:grid; grid-template-columns:350px minmax(0, 1fr); gap:20px; align-items:stretch; }
+  @media (max-width:1000px) { .zona { grid-template-columns:minmax(0, 1fr); } }
+  #listaModos { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-top:10px; }
+  @media (min-width:700px) and (max-width:1000px) { #listaModos { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+  .modo-op .mn { display:flex; flex-direction:column; gap:2px; min-width:0; } .modo-op .mn b { font-weight:600; }
+  .modo-op .mn em { font-style:normal; font-size:.78rem; color:var(--suave); font-weight:400; line-height:1.25; }
+  .modo-op { padding:5px 9px; min-height:38px; font-size:.86rem; line-height:1.2; }
+  #secModo .nota { font-size:.85rem; }
+  .modo-op { text-align:left; display:flex; justify-content:space-between; gap:8px; align-items:center; background:var(--panel2); }
+  .modo-op[aria-checked=true] { border-color:var(--acento); box-shadow:0 0 0 1px var(--acento) inset; font-weight:600; }
+  .modo-op small { color:var(--acento); font-weight:400; }
+  .pedales { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; margin-top:12px; }
+  @media (max-width:1849px) { .pedales { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @media (max-width:700px) { .pedales { grid-template-columns:minmax(0, 1fr); } }
+  #secEditor { display:flex; flex-direction:column; } #secEditor .pedales { flex:1; }
+  .pedal { display:flex; flex-direction:column; border:1px solid var(--borde); border-radius:10px; padding:10px; background:var(--panel2); }
+  .pedal h3 { font-size:1.9rem; line-height:1; color:var(--acento); display:flex; gap:10px; align-items:baseline; margin-bottom:8px; }
+  .pedal h3 small { font-size:.8rem; color:var(--suave); font-weight:400; }
+  .banco { margin-top:12px; font-size:.85rem; color:var(--suave); text-transform:uppercase; letter-spacing:.04em; }
+  .msg { display:flex; gap:6px; align-items:center; margin:5px 0; flex-wrap:wrap; }
+  .msg { gap:6px; flex-wrap:nowrap; } .msg select { padding:7px 4px; flex:0 0 auto; }
+  .msg input[type=number] { flex:1 1 56px; width:auto; min-width:48px; padding:7px 6px; }
+  .msg input[data-f=canal] { flex:0 0 58px; } .msg .nota { white-space:nowrap; margin:0 }
+  .msg button { padding:4px 10px; min-height:34px; flex:0 0 auto; }
+  .pedal > select { width:100%; } .pedal > button { width:100%; border-style:dashed; margin-top:4px; }
+  .pedal .tipo { margin-bottom:2px; }
+  .tarjetas > p { grid-column:1 / -1; margin:0; }
+
+  .badge-cambios { font-size:.9rem; padding:2px 10px; border-radius:99px; border:1px solid var(--borde); color:var(--suave); }
+  .badge-cambios.hay { border-color:var(--aviso); color:var(--aviso); }
+
+  @media (max-width:700px) {
+    .barra { padding:8px 12px; } .barra .conexion { margin-left:0; width:100%; } .barra .conexion select { flex:1 1 100%; max-width:none; }
+    .pagina { padding:12px 12px 40px; } section, .caja { padding:14px; margin-bottom:14px; }
+    .barra-cambios { position:static; box-shadow:none; max-height:none; padding:14px; } .tarjetas { grid-template-columns:minmax(0, 1fr); }
+    input[type=text] { flex:1 1 100%; }
+  }
+  .pedales.inactivo { opacity:.45; }
+  .ajustes-modo { margin:0 0 14px; padding:12px; border:1px solid var(--borde); border-radius:10px; background:var(--panel2); }
+  .ajustes-modo h3 { font-size:.95rem; margin:0 0 8px; } .ajustes-modo .rejilla { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; }
+  .ajustes-modo label { display:flex; flex-direction:column; gap:4px; font-size:.82rem; color:var(--suave); } .ajustes-modo select, .ajustes-modo input { width:100%; }
+  .botones-modo { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:6px; margin-top:8px; }
+  .bm { border:1px solid var(--borde); border-radius:8px; padding:6px 9px; background:var(--panel2); color:var(--texto); display:flex; flex-direction:column; gap:2px; font-size:.84rem; }
+  .bm b { color:var(--acento); } .bm.combo { border-style:dashed; } .bm span { color:var(--suave); }
+  .explica { margin:0 0 12px; font-size:.88rem; color:var(--suave); line-height:1.45; } .explica p { margin:0 0 4px; } .explica ul { margin:0; padding-left:1.2em; } .explica b { color:var(--texto); font-weight:600; }
+  .aviso-modo { margin:0 0 12px; border-color:color-mix(in srgb, var(--aviso) 55%, var(--borde)); color:var(--aviso); }
+  input[type=checkbox] { width:auto; flex:0 0 auto; margin:0 8px 0 0; }
+  .lista-resp { display:flex; flex-direction:column; gap:6px; max-height:120px; overflow:auto; }
+  .resp { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; justify-content:space-between; border:1px solid var(--borde); border-radius:8px; padding:6px 10px; background:var(--panel2); font-size:.85rem; }
+  .resp .quien { min-width:0; flex:1 1 150px; } .resp .quien small { display:block; color:var(--suave); }
+  .resp button { padding:2px 9px; min-height:30px; font-size:.82rem; }
+  details > summary { cursor:pointer; font-weight:600; padding:4px 0; } details > summary:hover { color:var(--acento); }
+  .ayuda h3 { font-size:.98rem; margin:18px 0 6px; } .ayuda p, .ayuda li { font-size:.88rem; line-height:1.5; color:var(--suave); } .ayuda ul { margin:6px 0 6px 18px; padding:0; }
+  .ayuda table { border-collapse:collapse; width:100%; font-size:.84rem; margin:6px 0; } .ayuda th, .ayuda td { border:1px solid var(--borde); padding:5px 8px; text-align:left; vertical-align:top; } .ayuda th { background:var(--panel2); }
+  .ayuda code { background:var(--panel2); padding:1px 5px; border-radius:4px; font-size:.84em; }
+  .avanzado details { margin-top:6px; } .avanzado .interior { margin-top:12px; }
+  pre { overflow:auto; font-size:.8rem; max-height:300px; background:var(--panel2); padding:10px; border-radius:8px; border:1px solid var(--borde); }
+  .en-vivo { font-family:ui-monospace, monospace; font-size:.85rem; max-height:220px; overflow:auto; }
+
+  /* ===== modern theme ===== */
+  :root { --radio:16px; }
+  :root:not([data-tema=claro]) { --sombra:0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.18); }
+  @media (prefers-color-scheme: light) { :root:not([data-tema]) { --sombra:0 1px 2px rgba(20,35,28,.08), 0 8px 24px rgba(20,35,28,.08); } }
+  body { background:radial-gradient(900px 420px at 75% -80px, color-mix(in srgb, var(--acento) 14%, transparent), transparent), var(--fondo); background-attachment:fixed; letter-spacing:.005em; }
+  .barra { background:color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter:blur(12px); border-bottom:1px solid var(--borde); }
+  h1 { font-size:1.2rem; letter-spacing:.01em; }
+  section, .caja { border-radius:var(--radio); box-shadow:var(--sombra); }
+  button, select, input, textarea { border-radius:10px; transition:border-color .15s, background .15s, box-shadow .15s, transform .05s; }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  button.primario { box-shadow:0 2px 10px color-mix(in srgb, var(--acento) 35%, transparent); }
+  button.primario:hover:not(:disabled) { filter:brightness(1.08); }
+  button.grande { font-size:1.05rem; padding:12px 26px; border-radius:12px; margin:8px 0; }
+  select:hover, input:hover { border-color:color-mix(in srgb, var(--acento) 50%, var(--borde)); }
+
+  /* connection: ports in a dropdown */
+  .puertos { position:relative; } .puertos > summary { list-style:none; cursor:pointer; padding:6px 12px; border:1px solid var(--borde); border-radius:10px; font-weight:500; font-size:.9rem; color:var(--suave); background:var(--fondo); }
+  .puertos > summary::-webkit-details-marker { display:none; } .puertos[open] > summary { border-color:var(--acento); color:var(--acento); }
+  .puertos > div { position:absolute; right:0; top:calc(100% + 8px); z-index:30; width:min(340px, 88vw); background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:14px; box-shadow:var(--sombra); display:flex; flex-direction:column; gap:10px; }
+  .puertos label { display:flex; flex-direction:column; gap:4px; font-size:.8rem; } .puertos select { max-width:none; width:100%; }
+
+  /* steps */
+  .pasos { list-style:none; display:flex; gap:0; margin:0 0 18px; padding:0; counter-reset:p; }
+  .pasos li { flex:1; display:flex; align-items:center; gap:10px; font-size:.9rem; color:var(--suave); position:relative; padding:4px 0; }
+  .pasos li + li::before { content:""; flex:0 0 28px; height:2px; background:var(--borde); border-radius:2px; margin-right:2px; }
+  .pasos i { font-style:normal; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; border:2px solid var(--borde); background:var(--panel); font-weight:700; font-size:.82rem; flex:0 0 auto; z-index:1; }
+  .pasos li.hecho { color:var(--texto); } .pasos li.hecho i { background:var(--acento); border-color:var(--acento); color:var(--acento-t); } .pasos li.hecho i::after { content:"✓"; } .pasos li.hecho i { font-size:0; } .pasos li.hecho i::after { font-size:.85rem; }
+  .pasos li.ahora { color:var(--texto); font-weight:600; } .pasos li.ahora i { border-color:var(--acento); color:var(--acento); box-shadow:0 0 0 4px color-mix(in srgb, var(--acento) 20%, transparent); }
+  @media (max-width:700px) { .pasos li { font-size:.78rem; gap:6px; flex-direction:column; text-align:center; } .pasos li + li::before { display:none; } }
+
+  /* tabs */
+  .tabs { display:flex; gap:4px; margin:0 0 18px; padding:4px; background:var(--panel); border:1px solid var(--borde); border-radius:14px; width:fit-content; max-width:100%; overflow-x:auto; }
+  .tabs button { border:0; background:transparent; padding:8px 18px; border-radius:10px; font-weight:500; color:var(--suave); white-space:nowrap; }
+  .tabs button:hover:not(:disabled) { color:var(--texto); }
+  .tabs button[aria-selected=true] { background:var(--acento); color:var(--acento-t); font-weight:600; }
+
+  /* empty start screen */
+  .vacio { padding:48px 18px; } .vacio-icono { font-size:2.6rem; margin-bottom:6px; } .vacio .nota { max-width:560px; margin-left:auto; margin-right:auto; }
+
+  /* mode: horizontal card with chips */
+  .zona { grid-template-columns:minmax(0, 1fr); gap:18px; } .zona > section { margin-bottom:0; }
+  #listaModos { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .modo-op { border-radius:99px; padding:6px 14px; min-height:36px; flex:0 0 auto; background:var(--fondo); }
+  .modo-op[aria-checked=true] { background:color-mix(in srgb, var(--acento) 16%, var(--panel)); }
+  #secModo .fila { margin-top:10px; }
+  @media (min-width:1200px) { .pedales { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+  @media (min-width:700px) and (max-width:1199px) { .pedales { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+
+  /* buttons A-D: each with its own color */
+  .pedal { border-radius:14px; background:var(--panel2); border-top:3px solid var(--c, var(--acento)); }
+  .pedal:nth-child(1) { --c:var(--pa); } .pedal:nth-child(2) { --c:var(--pb); } .pedal:nth-child(3) { --c:var(--pc); } .pedal:nth-child(4) { --c:var(--pd); }
+  .pedal h3 { color:var(--c, var(--acento)); }
+  .explica { background:var(--panel2); border:1px solid var(--borde); border-radius:12px; padding:10px 14px; } .explica > summary { font-size:.9rem; color:var(--suave); } .explica[open] > summary { margin-bottom:8px; }
+  .aviso-modo { border-radius:12px; }
+
+  /* presets and backups: two cards */
+  .arriba { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr); gap:20px; align-items:start; background:none; border:0; box-shadow:none; padding:0; margin:0; }
+  .arriba > div { background:var(--panel); border:1px solid var(--borde); border-radius:var(--radio); box-shadow:var(--sombra); padding:20px; }
+  .arriba > div + div { border-left:1px solid var(--borde); }
+  @media (max-width:1000px) { .arriba { grid-template-columns:minmax(0, 1fr); } .arriba > div + div { border-top:1px solid var(--borde); } }
+  .lista-resp { max-height:320px; }
+
+  /* floating changes bar */
+  .barra-cambios { border-radius:16px; backdrop-filter:blur(10px); background:color-mix(in srgb, var(--panel) 92%, transparent); border-color:color-mix(in srgb, var(--acento) 35%, var(--borde)); margin-bottom:16px; }
+  .estado { border-radius:12px; }
+  @media (max-width:700px) { .barra { position:static; } html { scroll-padding-top:12px; } .puertos > div { position:static; width:auto; margin-top:8px; } .puertos { width:100%; } .tabs { width:100%; } .tabs button { flex:1; padding:8px 10px; } }
+  .tema { display:inline-flex; padding:3px; gap:2px; border:1px solid var(--borde); border-radius:12px; background:var(--fondo); }
+  .tema button { border:0; background:transparent; padding:3px 11px; min-height:30px; border-radius:9px; font-size:.85rem; color:var(--suave); }
+  .tema button[aria-pressed=true] { background:var(--acento); color:var(--acento-t); font-weight:600; }
+
+  /* pedal replica: black plate, silver buttons, white lettering */
+  .maqueta { padding:18px 14px 12px; } .maq-pie-nota { text-align:center; margin:10px 0 0; }
+  .maq-wrap { --placa:#0b0d0f; --plata:#c3c9ce; --linea:#8b949a; --blanco:#f6f8f9; max-width:1000px; margin:0 auto; padding:14px 16px 8px; background:var(--placa); color:var(--blanco);
+    border:1px solid #2b3238; border-radius:16px; box-shadow:var(--sombra), inset 0 1px 0 rgba(255,255,255,.07); }
+  .maq-svg { display:block; width:100%; height:auto; overflow:visible; }
+  .maq-svg .marco, .maq-svg .tr, .maq-svg .ln, .maq-svg .ico *, .maq-svg .pant { fill:none; stroke-linecap:round; stroke-linejoin:round; }
+  .maq-svg .marco { stroke:var(--linea); stroke-width:3.2; opacity:.9; } .maq-svg .marco.fino { stroke-width:2.2; opacity:.55; }
+  .maq-svg .ico * { stroke:var(--blanco); stroke-width:2.3; } .maq-svg .ico .rel { fill:var(--blanco); stroke:none; }
+  .maq-svg .ico path.rel { stroke:none; }
+  .maq-svg .pant { stroke:var(--linea); stroke-width:2.6; fill:#050607; }
+  .maq-svg .tr { stroke:var(--plata); stroke-width:2.4; } .maq-svg .tr.disc { fill:url(#plata); stroke:#e9edef; }
+  .maq-svg .ln { stroke:var(--linea); stroke-width:2.4; } .maq-svg .pt { fill:var(--plata); stroke:none; }
+  .maq-svg text { fill:var(--blanco); font-family:system-ui, "Segoe UI", "Gill Sans", sans-serif; font-weight:400; text-anchor:middle; }
+  .maq-svg .let { font-size:40px; } .maq-svg .rot { font-size:27px; letter-spacing:.05em; }
+  .maq-svg .digs { font:700 96px ui-monospace, "DejaVu Sans Mono", monospace; letter-spacing:.04em; filter:drop-shadow(0 0 8px rgba(120,210,255,.55)); } .maq-svg .modo { font-size:22px; letter-spacing:.16em; opacity:.6; }
+  .maq-svg .hit { fill:transparent; stroke:none; }
+  .maq-g { cursor:pointer; outline:none; } .maq-g .tr, .maq-g .ln, .maq-g .pt, .maq-g .let { transition:stroke .15s, fill .15s; }
+  .maq-g:hover .tr, .maq-g:focus-visible .tr, .maq-g:hover .ln, .maq-g:focus-visible .ln { stroke:var(--acento); } .maq-g:hover .tr.disc, .maq-g:focus-visible .tr.disc { fill:url(#plata); }
+  .maq-g:hover .pt, .maq-g:focus-visible .pt, .maq-g:hover .let, .maq-g:focus-visible .let { fill:var(--acento); }
+  .maq-g:active .tr { stroke-width:4; }
+  .maq-svg .lav { fill:url(#lavador); stroke:none; } .maq-svg .tuerca { fill:url(#tuerca); stroke:#7b848a; stroke-width:1.5; stroke-linejoin:round; }
+  .maq-svg .bis { fill:url(#bisel); stroke:#8a9399; stroke-width:1.2; } .maq-svg .tapa { fill:url(#tapaG); stroke:#a9b1b7; stroke-width:1.2; }
+  .maq-g:hover .tuerca, .maq-g:focus-visible .tuerca { stroke:var(--acento); stroke-width:2.4; }
+  /* 7-segment display */
+  .maq-svg .pantalla { outline:none; } .maq-svg .pantalla:focus-visible .pant { stroke:var(--acento); stroke-width:4; }
+  .maq-svg .seg { fill:#f2fbff; stroke:none; filter:drop-shadow(0 0 5px rgba(120,210,255,.9)); } .maq-svg .seg.off { fill:rgba(255,255,255,.07); filter:none; }
+  .maq-svg .pend .seg:not(.off) { fill:#ffcf5c; filter:drop-shadow(0 0 5px rgba(255,200,80,.9)); animation:parpadeo 1.1s steps(1, end) infinite; }
+  @media (prefers-reduced-motion: reduce) { .maq-svg .pend .seg { animation:none; } }
+  .modo-op.pend, .modo-op.pend[aria-checked=true] { border-color:var(--aviso); box-shadow:0 0 0 1px var(--aviso) inset; background:color-mix(in srgb, var(--aviso) 14%, var(--panel)); }
+  .modo-op.pend .n7, .modo-op.pend small { color:var(--aviso); }
+  select.lib { max-width:100%; margin-top:6px; }
+  .inicio { text-align:left; max-width:520px; margin:10px auto 16px; padding-left:22px; color:var(--texto); } .inicio li { margin:6px 0; }
+  .maq-svg .modo { font-size:19px; letter-spacing:.14em; opacity:.65; }
+  .maq-svg .flecha { fill:var(--plata); stroke:none; transition:fill .15s; } .maq-fl { cursor:pointer; } .maq-fl:hover .flecha { fill:var(--acento); }
+  .maq-svg:not(.cargada) .maq-fl { opacity:.25; pointer-events:none; }
+  .modo-op .n7 { display:inline-flex; width:24px; height:17px; flex:0 0 auto; color:var(--acento); } .modo-op .n7 svg { width:100%; height:100%; }
+  .modo-op .nom { flex:1 1 auto; }
+  #listaModos .modo-op { justify-content:flex-start; gap:8px; }
+  .maq-svg .ico .led { stroke:none; transition:opacity .2s; }
+  .maq-svg .ico .led.azul { fill:url(#ledAzul); filter:drop-shadow(0 0 6px #3d7bff) drop-shadow(0 0 14px rgba(61,123,255,.7)); }
+  .maq-svg .ico .led.rojo { fill:url(#ledRojo); filter:drop-shadow(0 0 6px #ff3d3d) drop-shadow(0 0 14px rgba(255,61,61,.6)); }
+  @keyframes parpadeo { 0%, 49% { opacity:1; } 50%, 100% { opacity:.18; } }
+  .maq-svg .ico .led.parpadea { animation:parpadeo 1.1s steps(1, end) infinite; }
+  @media (prefers-reduced-motion: reduce) { .maq-svg .ico .led.parpadea { animation:none; opacity:.4; } }
+  .maq-ets { position:relative; height:2.2em; margin-top:-2px; }
+  .maq-et { position:absolute; top:0; transform:translateX(-50%); font-size:.78rem; color:#a3adb4; white-space:nowrap; max-width:23%; overflow:hidden; text-overflow:ellipsis; text-align:center; }
+  @keyframes destello { 0%,100% { box-shadow:none; } 40% { box-shadow:0 0 0 3px var(--c, var(--acento)), 0 0 24px color-mix(in srgb, var(--c, var(--acento)) 55%, transparent); } }
+  .pedal.destello { animation:destello 1.1s ease; }
+  @media (max-width:700px) { .maq-et { font-size:.62rem; } .maqueta { padding:12px 6px 8px; } .maq-wrap { padding:8px 8px 4px; border-radius:12px; } }
+</style>
+<script>try { const t = localStorage.getItem('chocolate-web-tema'); if (t === 'claro' || t === 'oscuro') document.documentElement.dataset.tema = t; } catch (e) {}</script>
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><h1>Choco Editor <span class="etiqueta">unofficial</span></h1></div>
+  <div class="conexion">
+    <span id="chip" class="chip">Not connected</span>
+    <button id="btnPermiso" class="primario">Allow access</button>
+    <details class="puertos"><summary>Ports</summary><div>
+      <label>Output (to the pedal)<select id="selSalida" disabled aria-label="Output port (to the pedal)"></select></label>
+      <label>Input (from the pedal)<select id="selEntrada" disabled aria-label="Input port (from the pedal)"></select></label>
+    </div></details>
+    <button id="btnLeer" disabled>Read the pedal</button>
+    <button id="btnBajar" disabled>Save a backup file</button>
+    <div class="tema" role="group" aria-label="Color theme"><button data-t="auto" title="Match my device">Auto</button><button data-t="claro" title="Light" aria-label="Light">☀</button><button data-t="oscuro" title="Dark" aria-label="Dark">☾</button></div>
+  </div>
+</header>
+
+<div class="pagina">
+  <ol id="pasos" class="pasos" aria-label="Steps">
+    <li data-p="0"><i>1</i>Connect</li><li data-p="1"><i>2</i>Read</li><li data-p="2"><i>3</i>Edit</li><li data-p="3"><i>4</i>Save</li>
+  </ol>
+  <div id="estado" class="estado" role="status" aria-live="polite" hidden></div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="botones" aria-selected="true">Buttons</button>
+    <button role="tab" data-tab="gestion" aria-selected="false">Presets &amp; backups</button>
+    <button role="tab" data-tab="avanzado" aria-selected="false">Advanced</button>
+    <button role="tab" data-tab="ayuda" aria-selected="false">Help</button>
+  </nav>
+  <div data-panel="botones">
+  <section id="maqueta" class="maqueta" aria-label="Picture of the pedal">
+    <div class="maq-wrap">
+      <svg class="maq-svg" viewBox="0 0 2000 345" role="group" aria-label="Picture of the pedal">
+      <defs><radialGradient id="ledAzul"><stop offset="0" stop-color="#d6e6ff"/><stop offset=".45" stop-color="#4284ff"/><stop offset="1" stop-color="#1c3fd1"/></radialGradient><radialGradient id="ledRojo"><stop offset="0" stop-color="#ffd9d9"/><stop offset=".45" stop-color="#ff3d3d"/><stop offset="1" stop-color="#b30f0f"/></radialGradient><linearGradient id="lavador" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fafbfb"/><stop offset="1" stop-color="#cdd3d7"/></linearGradient>
+        <linearGradient id="tuerca" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f3f5f6"/><stop offset=".5" stop-color="#cdd3d7"/><stop offset=".86" stop-color="#9ba4aa"/><stop offset="1" stop-color="#5f676e"/></linearGradient>
+        <linearGradient id="bisel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f7"/><stop offset=".55" stop-color="#bcc4c9"/><stop offset="1" stop-color="#6f777e"/></linearGradient>
+        <radialGradient id="tapaG" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e7e9"/><stop offset="1" stop-color="#aeb6bc"/></radialGradient></defs>
+      <path class="marco" d="M10,6 H1990 V342 H10 Z"/><path class="marco fino" d="M22,6 V328 H1978 V6"/>
+      <g class="ico">
+        <circle class="rel" cx="324.3" cy="53.3" r="4.2"/><path d="M328,53.3 H362"/><path class="rel" d="M361,50.4 L367.6,53.3 L361,56.2 Z"/>
+        <path d="M336,53.3 C336,47 341,45.3 349.5,45.3"/><circle class="rel" cx="349.8" cy="45.3" r="2.6"/>
+        <path d="M340.5,53.3 C340.5,60 344,62 352,62"/><rect class="rel" x="351.3" y="59.5" width="5.2" height="5.2"/>
+        <circle class="aro" cx="438" cy="53.5" r="14.7"/><circle class="led rojo" id="ledCarga" cx="438" cy="53.5" r="9"/>
+        <rect x="463.4" y="33.6" width="26.8" height="13.6" rx="2.5"/><rect class="rel" x="491.4" y="36.2" width="4" height="9" rx="1"/><path class="rel" d="M469,42.5 L478,37.5 L478,40.3 L486,39.5 L477.5,44.8 L477.5,42.3 Z"/>
+        <path d="M568.15,46.25 A11.1,11.1 0 1 1 554.35,46.25 M561.25,40.5 V53.75"/>
+        <circle class="aro" cx="720" cy="53.75" r="14.7"/><circle class="led azul" id="ledBle" cx="720" cy="53.75" r="9"/><path d="M741.1,46.1 A22.5,22.5 0 0 0 735.6,37.6 M747.9,47.8 A28.5,28.5 0 0 0 738.3,31.9 M754.0,47.8 A34.5,34.5 0 0 0 739.8,25.5"/>
+      </g>
+      <text class="rot" x="1633" y="62">PEDAL</text>
+      <g class="maq-g" data-b="0" role="button" tabindex="0" aria-label="Go to button A">
+        <circle class="hit" cx="156" cy="187.7" r="85"/>
+        <path class="tr" d="M118.7,255.0 A77,77 0 1 1 193.3,255.0"/>
+        <circle class="lav" cx="156" cy="187.7" r="63"/><polygon class="tuerca" points="214.5,187.7 185.2,238.4 126.8,238.4 97.5,187.7 126.7,137.0 185.2,137.0"/><circle class="bis" cx="156" cy="187.7" r="44.5"/><circle class="tapa" cx="156" cy="187.7" r="37"/>
+        <text class="let" x="156" y="285">A</text>
+      </g>
+      <g class="maq-g" data-b="0,1" role="button" tabindex="0" aria-label="Go to buttons A+B (E)">
+        <rect class="hit" x="232" y="150" width="411" height="74"/>
+        <path class="ln" d="M232,186 H383 M491,186 H643"/>
+        <circle class="pt" cx="383" cy="186" r="5.8"/><circle class="pt" cx="491" cy="186" r="5.8"/>
+        <text class="let" x="439" y="201.7">E</text>
+      </g>
+      <g class="maq-g" data-b="1" role="button" tabindex="0" aria-label="Go to button B">
+        <circle class="hit" cx="720" cy="187.7" r="85"/>
+        <path class="tr" d="M682.7,255.0 A77,77 0 1 1 757.3,255.0"/>
+        <circle class="lav" cx="720" cy="187.7" r="63"/><polygon class="tuerca" points="778.5,187.7 749.2,238.4 690.8,238.4 661.5,187.7 690.8,137.0 749.2,137.0"/><circle class="bis" cx="720" cy="187.7" r="44.5"/><circle class="tapa" cx="720" cy="187.7" r="37"/>
+        <text class="let" x="720" y="285">B</text>
+      </g>
+      <g id="mqPantalla" class="pantalla" tabindex="0" role="spinbutton" aria-label="Pedal mode (use the up and down arrows to change it)" aria-valuemin="0" aria-valuemax="99">
+        <rect class="pant" x="932" y="82" width="141" height="188"/>
+        <g class="maq-fl" data-dir="1" role="button" aria-label="Next mode"><rect class="hit" x="962" y="84" width="80" height="28"/><path class="flecha" d="M986,103 L1002,88 L1018,103 Z"/></g>
+        <g id="mqDigitos" transform="translate(951 118) skewX(-5)"></g>
+        <text class="modo" id="mqModoTxt" x="1002" y="234">MODE</text>
+        <g class="maq-fl" data-dir="-1" role="button" aria-label="Previous mode"><rect class="hit" x="962" y="240" width="80" height="28"/><path class="flecha" d="M986,249 L1002,264 L1018,249 Z"/></g>
+      </g>
+      <g class="maq-g" data-b="2" role="button" tabindex="0" aria-label="Go to button C">
+        <circle class="hit" cx="1283" cy="187.7" r="85"/>
+        <path class="tr" d="M1245.7,255.0 A77,77 0 1 1 1320.3,255.0"/>
+        <circle class="lav" cx="1283" cy="187.7" r="63"/><polygon class="tuerca" points="1341.5,187.7 1312.2,238.4 1253.8,238.4 1224.5,187.7 1253.8,137.0 1312.2,137.0"/><circle class="bis" cx="1283" cy="187.7" r="44.5"/><circle class="tapa" cx="1283" cy="187.7" r="37"/>
+        <text class="let" x="1283" y="285">C</text>
+      </g>
+      <g class="maq-g" data-b="2,3" role="button" tabindex="0" aria-label="Go to buttons C+D (F)">
+        <rect class="hit" x="1360" y="150" width="410" height="74"/>
+        <path class="ln" d="M1360,186 H1511 M1619,186 H1770"/>
+        <circle class="pt" cx="1511" cy="186" r="5.8"/><circle class="pt" cx="1619" cy="186" r="5.8"/>
+        <text class="let" x="1566" y="201.7">F</text>
+      </g>
+      <g class="maq-g" data-b="3" role="button" tabindex="0" aria-label="Go to button D">
+        <circle class="hit" cx="1847" cy="187.7" r="85"/>
+        <path class="tr" d="M1809.7,255.0 A77,77 0 1 1 1884.3,255.0"/>
+        <circle class="lav" cx="1847" cy="187.7" r="63"/><polygon class="tuerca" points="1905.5,187.7 1876.2,238.4 1817.8,238.4 1788.5,187.7 1817.8,137.0 1876.2,137.0"/><circle class="bis" cx="1847" cy="187.7" r="44.5"/><circle class="tapa" cx="1847" cy="187.7" r="37"/>
+        <text class="let" x="1847" y="285">D</text>
+      </g>
+    </svg>
+      <div class="maq-ets"><span class="maq-et" id="mq0" style="left:7.75%"></span><span class="maq-et" id="mqE" style="left:21.95%"></span><span class="maq-et" id="mq1" style="left:36.00%"></span><span class="maq-et" id="mq2" style="left:64.15%"></span><span class="maq-et" id="mqF" style="left:78.30%"></span><span class="maq-et" id="mq3" style="left:92.35%"></span></div>
+    </div>
+    <p class="nota maq-pie-nota">Tap a button to jump to its settings. Pressing A+B together is “E”, and C+D together is “F”. Use the arrows on the little screen to pick a mode.</p>
+  </section>
+  <section id="vacio" class="vacio">
+    <div class="vacio-icono" aria-hidden="true">🎛️</div>
+    <h2>Welcome to Choco Editor</h2>
+    <p class="nota">An unofficial editor for the M-VAVE Chocolate footswitch. Choose what each button does, right from this page. Nothing to install.</p>
+    <ol class="inicio">
+      <li><b>Plug the pedal into this computer</b> with its USB cable and switch it on.</li>
+      <li><b>Close the Chocolate phone app</b> (CubeSuite) if it is open. Only one program can talk to the pedal at a time.</li>
+      <li>Press the big button below, then click <b>Allow</b> when your browser asks for permission. (It asks twice: this is normal.)</li>
+      <li>Press the button again to <b>read the pedal</b>. Then you can start changing things.</li>
+    </ol>
+    <button id="btnEmpezar" class="primario grande">1 · Allow access</button>
+    <p class="nota">Your browser must be Chrome, Edge, Firefox or similar. Safari and iPhones do not work.<br>This is an unofficial tool. It saves a backup before every change and checks the result afterwards. Use it at your own risk.</p>
+  </section>
+
+    <div class="zona">
+      <section id="secModo" hidden>
+          <div class="titulo"><h2>Pedal mode</h2></div>
+          <p class="nota">The mode decides what the four buttons do. Changing it does not erase your own settings: pick “Advanced custom mode” to get them back.</p>
+          <div id="listaModos" role="radiogroup" aria-label="Pedal mode"></div>
+        </section>
+      <section id="secEditor" hidden>
+          <div class="titulo"><h2>Buttons</h2><span id="titModelo" class="nota"></span></div>
+          <div class="fila" id="filaGrupo" hidden style="margin-top:0"><label for="selGrupo">Group</label><select id="selGrupo"></select><span class="nota">(Plus model: pressing A+B or C+D switches group on the pedal)</span></div>
+          <details class="explica"><summary>How does this work?</summary>
+            <p>Each button (A to D) can send one or more <b>messages</b> to your guitar processor, amp or music program. A message says “do this” using numbers:</p>
+            <ul>
+              <li><b>Effect picker:</b> the easiest way. Choose your device and the effect (for example “Tap tempo”) and the right numbers are filled in for you.</li>
+              <li><b>CC (control change):</b> a number from 0 to 127 for the control, and a value from 0 to 127. Often 127 means “on” and 0 means “off”.</li>
+              <li><b>PC (program change):</b> picks a preset or patch by its number.</li>
+              <li><b>Channel (1–16):</b> like a radio channel. It must match the channel set on your device (usually 1).</li>
+            </ul>
+            <p><b>Button type:</b> <i>One step</i> sends its messages when you press. <i>Press / release</i> sends one list when you press and another when you let go. <i>Short / long</i> sends one list for a quick tap and another for holding the button.</p>
+          </details>
+          <div id="avisoModo" class="estado aviso-modo" hidden></div>
+          <div id="ajustesModo" class="ajustes-modo" hidden></div>
+          <div id="pedales" class="pedales"></div>
+          <div id="secMonitor" style="margin-top:14px" hidden><details open><summary>Live test: see what the pedal sends when you step on it</summary><div class="interior">
+          <p class="nota">Step on a button and the message appears here. In the keyboard, media and touch modes the pedal sends keys instead, so nothing shows up.</p>
+          <div class="fila" style="margin-top:0"><button id="btnMonitor">Pause</button><button id="btnLimpiar">Clear</button></div>
+          <div id="vivo" class="estado en-vivo"></div>
+        </div></details></div>
+        </section>
+    </div>
+
+  </div>
+  <div data-panel="gestion" hidden>
+  <section class="arriba" id="secGestion" aria-label="Presets and backups">
+      <div id="secPerfiles">
+        <div class="titulo"><h2>Presets</h2><span class="nota">Save your whole setup under a name, and switch between setups in one click.</span></div>
+        <div class="activo"><span>Current setup: <b id="perfilActivo">—</b></span><span id="global" class="nota"></span></div>
+        <div id="tabPerfiles" class="tarjetas"></div>
+        <div class="fila">
+          <input type="text" id="nomPerfil" placeholder="Name for the current setup (for example: Church band)" aria-label="Preset name" style="flex:1; min-width:240px">
+          <button id="btnGuardarPerfil" class="primario" disabled>Save as preset</button>
+          <label class="fila" style="margin:0">Import a preset file <input type="file" id="archivoToml" accept=".toml,.txt"></label>
+        </div>
+        <div id="resToml" class="estado" hidden></div>
+      </div>
+      <div id="secRespaldos">
+        <div class="titulo"><h2>Backups</h2></div>
+        <p class="nota">A backup is a full copy of the pedal’s settings. One is saved automatically in this browser before every change (the last 20 are kept). You can also open a backup file.</p>
+        <label class="fila" style="margin:0 0 8px;color:var(--texto)"><input type="checkbox" id="chkBajar"> Also download a backup file every time I save to the pedal</label>
+        <div id="listaResp" class="lista-resp"></div>
+        <label for="archivo" class="nota" style="display:block;margin-top:10px">Open a backup file (.bin)</label>
+        <input type="file" id="archivo" accept=".bin" aria-label="Open a backup file">
+        <div id="comparacion" class="estado" hidden></div>
+        <div class="fila"><button id="btnRestaurar" disabled>Prepare restore</button></div>
+      </div>
+  </section>
+
+  </div>
+
+    <section id="secCambios" class="barra-cambios" hidden>
+        <div class="fila-cambios">
+          <h2>Changes</h2><span id="contCambios" class="badge-cambios">No changes</span>
+          <button id="btnPrevia">Review changes</button><button id="btnVolver">Undo all</button>
+          <span class="relleno"></span>
+          <div id="filaEscribir" class="fila-cambios" hidden>
+            <span class="nota" style="margin:0">A backup is saved automatically first.</span>
+            <button id="btnEscribir" class="primario">Save to the pedal</button>
+          </div>
+        </div>
+        <div id="previa" class="estado" hidden></div>
+        <div id="resEscritura" class="estado" hidden></div>
+      </section>
+
+  <div data-panel="avanzado" hidden>
+  <section class="avanzado">
+    <details open><summary>Advanced tools (you do not need these for normal use)</summary>
+      <div class="interior">
+        <details id="detInterfaz"><summary>Expression pedal jack and external codes</summary><div id="interfaz" class="interior"></div></details>
+        <details><summary>View, edit or paste a preset as text</summary><div class="interior">
+          <textarea id="txtToml" spellcheck="false" aria-label="Preset text"></textarea>
+          <div class="fila"><button id="btnTomlVer" disabled>Show the current one</button><button id="btnTomlAplicar" disabled>Load into the editor</button><button id="btnTomlBajar" disabled>Download as a file</button></div>
+        </div></details>
+        <details><summary>Write test</summary><div class="interior">
+          <p class="nota">Writes one value that is already stored, then checks that nothing changed. It shows whether the pedal accepts saving from this page.</p>
+          <button id="btnPrueba">Run the write test</button>
+          <div id="resPrueba" class="estado" hidden></div>
+        </div></details>
+        <details><summary>Raw memory of the pedal</summary><div class="fila"><button id="btnCopiarMem" disabled>Copy a short summary</button><span id="resCopia" class="nota"></span></div><pre id="hex">(not read yet)</pre></details>
+      </div>
+    </details>
+  </section>
+  </div>
+  <div data-panel="ayuda" hidden>
+  <section class="avanzado ayuda" id="secAyuda">
+    <details open><summary>Help: how to use this page</summary>
+      <div class="interior">
+        <h3>What is this?</h3>
+        <p><b>Choco Editor</b> is a free web page to change what the footswitches of your <b>M-VAVE Chocolate</b> pedal do, without installing anything. It is not made by or connected to M-VAVE. It was tested with firmware 031.</p>
+        <h3>Quick start</h3>
+        <ol>
+          <li>Plug the pedal into your computer with USB and switch it on. Close the Chocolate phone app if it is open.</li>
+          <li>Press <b>Allow access</b>. Your browser asks for permission to use MIDI devices (twice, the second one mentions “system exclusive”). Say yes.</li>
+          <li>Press <b>Read the pedal</b>. The page reads it twice to make sure the data is right.</li>
+          <li>Pick a <b>mode</b> with the arrows on the pedal’s little screen, or from the list.</li>
+          <li>For “Advanced custom mode”, choose what each button sends. Use the <b>effect picker</b> to fill in the numbers for your device.</li>
+          <li>Press <b>Review changes</b> to see a plain summary, then <b>Save to the pedal</b>.</li>
+          <li>The page waits two seconds, reads the pedal again and tells you “Saved and checked” only if everything matches.</li>
+        </ol>
+        <h3>Words you may see</h3>
+        <ul>
+          <li><b>MIDI:</b> the language that music gear uses to send short messages to each other, such as “change preset”.</li>
+          <li><b>Message:</b> one MIDI instruction. A button can send up to 16.</li>
+          <li><b>CC (control change):</b> “set control number X to value Y”, both from 0 to 127. Usually 127 = on, 0 = off.</li>
+          <li><b>PC (program change):</b> “load preset number X”.</li>
+          <li><b>Channel:</b> 1 to 16. The receiving device only listens to its own channel.</li>
+          <li><b>Mode:</b> a ready-made behaviour of the four buttons (for example media keys or arrow keys).</li>
+        </ul>
+        <h3>The effect picker</h3>
+        <p>Under each button there is a menu <b>“Add an effect…”</b>. Choose your device (Line 6 Helix, HX Stomp, Quad Cortex, HeadRush Prime) and then the action, such as “Tap tempo” or “Tuner on”. The page adds the message with the numbers from the maker’s manual. The numbers are shown next to every effect so you can check them. Settings such as the MIDI channel are set on your device: the default is 1.</p>
+        <p>Your device is not on the list? Look for “MIDI” or “MIDI implementation” in its manual, find the action you want (for example “Tap tempo: CC 64”), then add a message by hand with that CC number and value.</p>
+        <h3>Staying safe</h3>
+        <ul>
+          <li>Nothing is sent to the pedal until you press <b>Save to the pedal</b>. Reading never changes anything.</li>
+          <li>Before every save, a backup is stored in this browser (the last 20). You can restore any of them in “Presets &amp; backups”.</li>
+          <li>Only the things you changed are written. Parts of the pedal’s memory that are not understood are never touched.</li>
+          <li>This page does not update the pedal’s firmware.</li>
+          <li>Your settings never leave your computer: the page has no server and sends nothing over the internet.</li>
+        </ul>
+        <h3>The pedal modes</h3>
+        <p>Cycling through modes does not delete your buttons. Go back to “Advanced custom mode” and they are still there.</p>
+        <table>
+          <tr><th>No.</th><th>Mode</th><th>What buttons A, B, C, D do</th><th>Editable here</th></tr>
+          <tr><td>0</td><td>Program change A</td><td>Load presets (8 groups of 32). E and F change group.</td><td>No</td></tr>
+          <tr><td>1</td><td>Program change B</td><td>Load presets (128 in total). E and F change group.</td><td>No</td></tr>
+          <tr><td>2</td><td>Touch screen (Android)</td><td>Swipe up, down, left, right.</td><td>No</td></tr>
+          <tr><td>3</td><td>Keyboard A</td><td>Arrow keys ↑ ↓ ← →.</td><td>No</td></tr>
+          <tr><td>4</td><td>Keyboard B</td><td>Page Up, Page Down, Space, Enter.</td><td>No</td></tr>
+          <tr><td>5</td><td>MultiMedia keyboard</td><td>Previous song, next song, volume down, volume up.</td><td>No</td></tr>
+          <tr><td>6</td><td>Manufacturer control</td><td>For the maker’s own devices (see their manual).</td><td>No</td></tr>
+          <tr><td>7</td><td>Custom control</td><td>One CC number per button, plus the expression pedal, on one channel.</td><td>Yes</td></tr>
+          <tr><td>8</td><td>Video Mode</td><td>Rewind, forward, play/pause, loop. Needs Chrome with the maker’s extension.</td><td>No</td></tr>
+          <tr><td>9</td><td>Advanced custom mode</td><td>Your own messages for each button (PC and CC; press/release or short/long).</td><td>Yes, fully</td></tr>
+          <tr><td>10</td><td>Custom keyboard mode</td><td>One computer key per button.</td><td>Yes</td></tr>
+          <tr><td>11</td><td>Program change C</td><td>CC numbers (not presets), 128 in total. E and F change group.</td><td>No</td></tr>
+        </table>
+        <h3>Not known yet</h3>
+        <ul>
+          <li>What buttons E and F do in the keyboard, media and touch modes.</li>
+          <li>Some settings bytes (for example the “visual behavior” switch) are not understood and cannot be edited.</li>
+          <li>The exact codes of some computer keys other than Z, ↑, Space and Enter are assumed to follow the alphabet.</li>
+        </ul>
+        <h3>Something is not working</h3>
+        <ul>
+          <li><b>The pedal is not found:</b> close the Chocolate app and other tabs that use MIDI, unplug and replug the USB cable, and try again. Use a cable that carries data, not only power.</li>
+          <li><b>“The pedal did not answer”:</b> something else is using it (the phone app over Bluetooth, another tab). Close it and press Read again.</li>
+          <li><b>“Does not match what was written”:</b> do not keep editing. Open “Presets &amp; backups” and restore the backup saved just before.</li>
+          <li><b>The buttons do nothing:</b> check the current mode. Messages only work in “Advanced custom mode”.</li>
+          <li><b>Nothing happens when I click Allow access:</b> use Chrome, Edge or Firefox on a computer, and open the page from its web address or from a local server, not from a mail attachment.</li>
+        </ul>
+        <h3>Effect values used by the picker</h3>
+        <div id="tablaLibreria"></div>
+        <p class="nota">Not affiliated with M-VAVE, Line 6, Neural DSP, HeadRush or Fractal. Values come from the public manuals linked above and may change with new firmware: always check your own device’s manual.</p>
+      </div>
+    </details>
+  </section>
+  </div>
+</div>
+
+<script>
+// ==NUCLEO==
+// SysEx protocol of the M-VAVE Chocolate. Based on chocolate-cli (GPL-3.0): protocol.py and chocolate.py.
+const HEADER = [0xF0, 0x00, 0x32];
+const T_READ = 0x0D, T_WRITE = 0x09, T_ID = 0x45;
+const MAX_CHUNK = 1009;
+const ID_REQUEST = [0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7];
+const ACK = [0xF0, 0x00, 0x32, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x7F, 0x01, 0xF7];
+const WM_CORTO_LARGO = 4, SLOTS = 16, SLOT_LEN = 5, TIPO_PC = 0, TIPO_CC = 1, PAGINA_FLASH = 256;
+const PAUSA_ESCRITURA = 200, ESPERA_FINAL = 2000;
+
+function pack7(data) {
+  const out = []; let acc = 0, n = 0;
+  for (const b of data) { acc |= b << n; n += 8; while (n >= 7) { out.push(acc & 0x7F); acc >>= 7; n -= 7; } }
+  if (n) out.push(acc & 0x7F);
+  return out;
+}
+function unpack7(data) {
+  const out = []; let acc = 0, n = 0;
+  for (const b of data) { acc |= (b & 0x7F) << n; n += 7; while (n >= 8) { out.push(acc & 0xFF); acc >>= 8; n -= 8; } }
+  return out;
+}
+const enc28 = v => [0, 1, 2, 3].map(i => (v >> (7 * i)) & 0x7F);
+const dec28 = b => [0, 1, 2, 3].reduce((s, i) => s + ((b[i] & 0x7F) << (7 * i)), 0);
+const le32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
+const suma = a => a.reduce((s, x) => s + x, 0);
+const checksum = (addr, len, data = []) => (0xFB - suma(le32(addr)) - suma(le32(len)) - suma(data)) & 0xFF;
+const igual = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+function frame(typ, addr, len, data) {
+  const v = 8 + data.length;
+  const body = [typ, 0x01 | ((v & 0xF) << 3), v >> 4, 0, 0, 2, ...enc28(addr), ...enc28(len << 4)];
+  return [...HEADER, ...body, ...pack7([...data, checksum(addr, len, data)]), 0xF7];
+}
+const readRequest = (addr, len) => frame(T_READ, addr, len, []);
+const writeRequest = (addr, data) => frame(T_WRITE, addr, data.length, data);
+const headerV = m => ((m[4] >> 3) & 0xF) | (m[5] << 4);
+function hasData(m) {
+  return m.length > 18 && m[0] === 0xF0 && m[1] === 0 && m[2] === 0x32 && (m[3] === T_READ || m[3] === T_WRITE) && headerV(m) > 8;
+}
+function parseData(m) {
+  if (!hasData(m) || m[m.length - 1] !== 0xF7) throw new Error('unexpected message from the pedal');
+  const addr = dec28(m.slice(9, 13)), len = dec28(m.slice(13, 17)) >> 4;
+  const raw = unpack7(m.slice(17, -1));
+  if (raw.length < len + 1) throw new Error('message from the pedal was cut short');
+  const data = raw.slice(0, len);
+  if (raw[len] !== checksum(addr, len, data)) throw new Error('data from the pedal is damaged (address ' + addr + ')');
+  return { addr, data };
+}
+function parseId(m) {
+  if (m.length < 12 || m[0] !== 0xF0 || m[1] !== 0 || m[2] !== 0x32 || m[3] !== T_ID) return null;
+  let v = 0n;
+  m.slice(4, -1).forEach((b, i) => { v |= BigInt(b & 0x7F) << BigInt(7 * i); });
+  const n = Math.floor(m.length * 7 / 8) + 1;
+  for (let sh = 0; sh < 8; sh++) {
+    const x = v >> BigInt(sh);
+    let s = '';
+    for (let k = 0; k < n; k++) s += String.fromCharCode(Number((x >> BigInt(8 * k)) & 255n));
+    const r = /(FootCtrl[A-Za-z]*)_(\d+)/.exec(s);
+    if (r) return { nombre: r[1], version: r[2] };
+  }
+  return null;
+}
+// A read request is 20 bytes long and carries no data; the identification request is also allowed.
+const esLectura = m => igual(m, ID_REQUEST) ||
+  (m.length === 20 && m[0] === 0xF0 && m[1] === 0 && m[2] === 0x32 && m[3] === T_READ && m[19] === 0xF7 && headerV(m) === 8);
+
+// ---- models (from chocolate.py) ----
+const MODELOS = {
+  FootCtrl:     { clave: 'chocolate', titulo: 'M-VAVE Chocolate', memoria: 1858, modoAdv: 9, rec0: 13, recLen: 161, bancoLargo: 81, grupos: 1,
+                  interfaz: 12, codigos: 658, regionCodigos: [657, 161], cuentaGrupos: null, grupoActual: null, polaridad: null,
+                  teclas: 1842, pasoTeclas: 4, control: { canal: 1, ccs: [2, 4, 6, 8], pedal: 10 } },
+  FootCtrlPlus: { clave: 'plus', titulo: 'M-VAVE Chocolate Plus', memoria: 23646, modoAdv: 3, rec0: 93, recLen: 417, bancoLargo: 81, grupos: 8,
+                  interfaz: 1, codigos: 13, regionCodigos: [13, 80], cuentaGrupos: 23639, grupoActual: 23640, polaridad: 23642 },
+};
+const INTERFACES = { 'expression': 0, 'trs-midi': 1 };
+const PEDALES = 'ABCD';
+const bloques = mod => { const o = []; for (let a = 0; a < mod.memoria; a += MAX_CHUNK) o.push([a, Math.min(MAX_CHUNK, mod.memoria - a)]); return o; };
+const dirReg = (mod, g, p) => mod.rec0 + mod.recLen * (4 * (g - 1) + p);
+const bancos = mod => ({ short: 1, long: mod.bancoLargo });
+const MODOS_GLOBALES = { 0: 'Program change A', 1: 'Program change B', 2: 'Touch screen (Android)', 3: 'Keyboard A', 4: 'Keyboard B',
+  5: 'MultiMedia keyboard', 6: 'Manufacturer control', 7: 'Custom control', 8: 'Video Mode', 9: 'Advanced custom mode', 10: 'Custom keyboard mode', 11: 'Program change C' };
+// What each button does in each mode (from the maker’s app manual; mode 11 is not documented there)
+const DESC_MODOS = {
+  0: 'A–D load presets (8 groups of 32). E and F change group.',
+  1: 'A–D load presets (128 in total). E and F change group.',
+  2: 'A swipes up · B down · C left · D right. No MIDI.',
+  3: 'Keys: A ↑ · B ↓ · C ← · D →. No MIDI.',
+  4: 'Keys: A Page Up · B Page Down · C Space · D Enter. No MIDI.',
+  5: 'A previous song · B next · C volume down · D volume up.',
+  6: 'Controls the maker’s own devices (see their manual).',
+  7: 'Each button sends the CC number you choose, on the channel you choose.',
+  8: 'A rewind · B forward · C play/pause · D loop. Needs Chrome with the maker’s extension (YouTube, Bilibili).',
+  10: 'Each button presses the computer key you choose (letters, arrows, Page Up/Down, Space, Enter). No MIDI.',
+  9: 'Your own MIDI messages for each button: the ones you edit below. E and F change group.',
+  11: 'A–D send a CC (not a preset), 128 in total. E and F change group.'
+};
+// Buttons A, B, C, D, E (A+B) and F (C+D) per mode; '?' = the manual does not say
+const BOTONES_MODO = {
+  0: ['Preset (group of 4)', 'Preset (group of 4)', 'Preset (group of 4)', 'Preset (group of 4)', 'Previous group', 'Next group'],
+  1: ['Preset', 'Preset', 'Preset', 'Preset', 'Previous group', 'Next group'],
+  2: ['Swipe ↑', 'Swipe ↓', 'Swipe ←', 'Swipe →', '?', '?'],
+  3: ['Key ↑', 'Key ↓', 'Key ←', 'Key →', '?', '?'],
+  4: ['Page Up', 'Page Down', 'Space', 'Enter', '?', '?'],
+  5: ['Previous song', 'Next song', 'Volume −', 'Volume +', '?', '?'],
+  6: ['?', '?', '?', '?', '?', '?'],
+  8: ['Rewind', 'Forward', 'Play / pause', 'Loop', '?', '?'],
+  10: ['Key of your choice', 'Key of your choice', 'Key of your choice', 'Key of your choice', '?', '?'],
+  11: ['CC', 'CC', 'CC', 'CC', 'Previous group', 'Next group']
+};
+const MODOS_PEDAL = { 0: 'One step', 2: 'Press / release (two lists)', 4: 'Short / long press' };
+
+// ---- safety gate: only reads, or writes that were exactly planned and enabled ----
+function crearPuerta() {
+  const p = { habilitada: false, permitidos: new Set() };
+  p.permitir = writes => { p.permitidos = new Set(writes.map(([a, d]) => a + ':' + Array.from(d).join(','))); };
+  p.revisar = m => {
+    if (esLectura(m)) return true;
+    if (!p.habilitada || m[3] !== T_WRITE || !hasData(m)) return false;
+    try { const { addr, data } = parseData(m); return p.permitidos.has(addr + ':' + data.join(',')); } catch (e) { return false; }
+  };
+  return p;
+}
+
+// ---- reading / writing on an abstract "device": dev.pedir(msg, accept, timeout) -> Promise ----
+async function identificar(dev) {
+  const id = await dev.pedir(ID_REQUEST, parseId);
+  const mod = MODELOS[id.nombre];
+  if (!mod) throw new Error('This pedal model is not supported: ' + id.nombre + '_' + id.version);
+  return { id, mod };
+}
+async function leerMem(dev, addr, len) {
+  let ultimo;
+  for (let i = 0; i < 3; i++) {
+    try { return await dev.pedir(readRequest(addr, len), m => { if (!hasData(m)) return null; const r = parseData(m); return r.addr === addr && r.data.length === len ? r.data : null; }); }
+    catch (e) { ultimo = e; await dev.dormir(300); }
+  }
+  throw ultimo;
+}
+async function leerTodo(dev, mod, avance) {
+  const todo = [];
+  for (const [a, l] of bloques(mod)) { if (avance) avance('Reading the pedal… ' + Math.round(100 * a / mod.memoria) + '%'); todo.push(...await leerMem(dev, a, l)); }
+  return todo;
+}
+async function escribirMem(dev, addr, data) {
+  await dev.pedir(writeRequest(addr, data), m => igual(m, ACK) ? true : null);
+}
+
+// ---- decode / encode ----
+function decodificarBanco(rec, off) {
+  const out = [];
+  for (let s = 0; s < SLOTS; s++) {
+    const [on, ch, tipo, d1, d2] = rec.slice(off + s * SLOT_LEN, off + (s + 1) * SLOT_LEN);
+    if (!on) break;
+    if (on === 1) out.push({ canal: ch + 1, tipo, d1, d2 });
+  }
+  return out;
+}
+function codificarBanco(rec, off, msgs) {
+  for (let s = 0; s < SLOTS; s++) {
+    const i = off + s * SLOT_LEN;
+    const fila = s < msgs.length ? [1, msgs[s].canal - 1, msgs[s].tipo, msgs[s].d1, msgs[s].tipo === TIPO_PC ? 0 : msgs[s].d2] : [0, 0, 0, 0, 0];
+    for (let k = 0; k < SLOT_LEN; k++) rec[i + k] = fila[k];
+  }
+}
+function decodificarCodigos(mod, mem) {
+  const out = [];
+  for (let s = 0; s < SLOTS; s++) {
+    const [on, ch, cc, suelto, paso] = mem.slice(mod.codigos + s * SLOT_LEN, mod.codigos + (s + 1) * SLOT_LEN);
+    if (on === 1) out.push({ canal: ch + 1, cc, suelto, paso }); else if (on === 0) break;
+  }
+  return out;
+}
+function codificarCodigos(mod, mem, codigos) {
+  for (let s = 0; s < SLOTS; s++) {
+    const i = mod.codigos + s * SLOT_LEN;
+    const fila = s < codigos.length ? [1, codigos[s].canal - 1, codigos[s].cc, codigos[s].suelto, codigos[s].paso] : [0, 0, 0, 0, 0];
+    for (let k = 0; k < SLOT_LEN; k++) mem[i + k] = fila[k];
+  }
+}
+const clavePedal = (g, p) => g + '-' + p;
+// Full configuration from memory. modo = each button's "working mode" (kept as is).
+function desdeMem(mod, mem) {
+  const cfg = { grupos: null, grupoActual: null, interfaz: { tipo: mem[mod.interfaz], codigos: decodificarCodigos(mod, mem) }, pedales: {} };
+  if (mod.polaridad !== null) cfg.interfaz.polaridad = !!mem[mod.polaridad];
+  if (mod.grupos > 1) { cfg.grupos = mem[mod.cuentaGrupos] + 1; cfg.grupoActual = mem[mod.grupoActual] + 1; }
+  for (let g = 1; g <= mod.grupos; g++) for (let p = 0; p < 4; p++) {
+    const a = dirReg(mod, g, p), rec = mem.slice(a, a + mod.recLen);
+    cfg.pedales[clavePedal(g, p)] = { modo: rec[0], short: decodificarBanco(rec, 1), long: decodificarBanco(rec, mod.bancoLargo) };
+  }
+  return cfg;
+}
+// Applies the configuration on top of current memory (like apply_config in chocolate.py).
+// Intended difference: each button keeps its mode (p.modo); the CLI forces it to "short/long" (4).
+function aplicarConfig(mod, mem, cfg) {
+  const nueva = mem.slice();
+  nueva[0] = mod.modoAdv;
+  for (const [k, banco] of Object.entries(cfg.pedales)) {
+    const [g, p] = k.split('-').map(Number);
+    const a = dirReg(mod, g, p), rec = nueva.slice(a, a + mod.recLen);
+    rec[0] = banco.modo === undefined ? WM_CORTO_LARGO : banco.modo;
+    codificarBanco(rec, 1, banco.short); codificarBanco(rec, mod.bancoLargo, banco.long);
+    for (let i = 0; i < mod.recLen; i++) nueva[a + i] = rec[i];
+  }
+  const itf = cfg.interfaz || {};
+  if (itf.tipo !== undefined) nueva[mod.interfaz] = itf.tipo;
+  if (itf.polaridad !== undefined && mod.polaridad !== null) nueva[mod.polaridad] = itf.polaridad ? 1 : 0;
+  if (itf.codigos) codificarCodigos(mod, nueva, itf.codigos);
+  if (cfg.grupos != null) nueva[mod.cuentaGrupos] = cfg.grupos - 1;
+  if (cfg.grupoActual != null) nueva[mod.grupoActual] = cfg.grupoActual - 1;
+  if (mod.grupos > 1 && nueva[mod.grupoActual] + 1 > nueva[mod.cuentaGrupos] + 1) throw new Error('current_group es mayor que groups');
+  return nueva;
+}
+// Applies only what changed versus memory: untouched buttons are not rewritten and the mode is not forced when nothing changed.
+function aplicarEdicion(mod, mem, cfg) {
+  const base = desdeMem(mod, mem), c = { grupos: null, grupoActual: null, interfaz: {}, pedales: {} }, J = JSON.stringify;
+  for (const [k, v] of Object.entries(cfg.pedales)) if (J(v) !== J(base.pedales[k])) c.pedales[k] = v;
+  const it = cfg.interfaz || {}, bi = base.interfaz;
+  if (it.tipo !== undefined && it.tipo !== bi.tipo) c.interfaz.tipo = it.tipo;
+  if (it.polaridad !== undefined && it.polaridad !== bi.polaridad) c.interfaz.polaridad = it.polaridad;
+  if (it.codigos && J(it.codigos) !== J(bi.codigos)) c.interfaz.codigos = it.codigos;
+  if (cfg.grupos != null && cfg.grupos !== base.grupos) c.grupos = cfg.grupos;
+  if (cfg.grupoActual != null && cfg.grupoActual !== base.grupoActual) c.grupoActual = cfg.grupoActual;
+  const hay = Object.keys(c.pedales).length || Object.keys(c.interfaz).length || c.grupos !== null || c.grupoActual !== null;
+  return hay ? aplicarConfig(mod, mem, c) : mem.slice();
+}
+const bytesSueltos = mod => { const o = [0, mod.interfaz]; if (mod.grupos > 1) o.push(mod.cuentaGrupos, mod.grupoActual); if (mod.polaridad !== null) o.push(mod.polaridad); return o; };
+function regiones(mod) {
+  const o = [mod.regionCodigos];
+  for (let g = 1; g <= mod.grupos; g++) for (let p = 0; p < 4; p++) o.push([dirReg(mod, g, p), mod.recLen]);
+  return o;
+}
+function dividirPaginas(addr, data) {
+  const out = [], primero = [];
+  data = data.slice();
+  while (data.length) {
+    let n = Math.min(data.length, PAGINA_FLASH - addr % PAGINA_FLASH);
+    if (addr % PAGINA_FLASH === 0 && n > 1) { primero.push([addr, data.slice(0, 1)]); addr += 1; data = data.slice(1); n -= 1; }
+    out.push([addr, data.slice(0, n)]);
+    addr += n; data = data.slice(n);
+  }
+  return out.concat(primero);
+}
+// Custom keyboard (keys) and Custom control (channel, CCs, expression pedal) settings: Chocolate only, single bytes.
+const bytesExtra = mod => { const o = []; if (mod.teclas != null) for (let i = 0; i < 4; i++) o.push(mod.teclas + mod.pasoTeclas * i); if (mod.control) o.push(mod.control.canal, ...mod.control.ccs, mod.control.pedal); return o; };
+function planEscrituras(mod, vieja, nueva) {
+  const w = [];
+  for (const a of bytesSueltos(mod)) if (vieja[a] !== nueva[a]) w.push([a, [nueva[a]]]);
+  for (const a of bytesExtra(mod)) if (vieja[a] !== nueva[a]) w.push([a, [nueva[a]]]);
+  for (const [a, n] of regiones(mod)) if (!igual(vieja.slice(a, a + n), nueva.slice(a, a + n))) w.push(...dividirPaginas(a, nueva.slice(a, a + n)));
+  return w;
+}
+function describir(mod, addr) {
+  if (addr === 0) return 'pedal mode';
+  if (mod.teclas != null && addr >= mod.teclas && (addr - mod.teclas) % mod.pasoTeclas === 0 && addr < mod.teclas + 4 * mod.pasoTeclas) return 'key of button ' + PEDALES[(addr - mod.teclas) / mod.pasoTeclas];
+  if (mod.control && (addr === mod.control.canal || addr === mod.control.pedal || mod.control.ccs.includes(addr))) return 'Custom control';
+  if (addr === mod.interfaz) return 'jack setting';
+  if (addr === mod.polaridad) return 'polarity reversal';
+  if (addr === mod.cuentaGrupos) return 'number of groups';
+  if (addr === mod.grupoActual) return 'current group';
+  if (addr >= mod.regionCodigos[0] && addr < mod.regionCodigos[0] + mod.regionCodigos[1]) return 'external codes list';
+  const i = Math.floor((addr - mod.rec0) / mod.recLen), g = Math.floor(i / 4), p = i % 4;
+  return mod.grupos > 1 ? 'group ' + (g + 1) + ', button ' + PEDALES[p] : 'button ' + PEDALES[p];
+}
+// Restore (like cmd_restore): only single bytes and the regions in scope.
+function aplicarRespaldo(mod, vieja, respaldo) {
+  if (respaldo.length !== mod.memoria) throw new Error('This backup has ' + respaldo.length + ' bytes, so it does not belong to the ' + mod.titulo + '.');
+  const nueva = vieja.slice();
+  for (const a of bytesSueltos(mod)) nueva[a] = respaldo[a];
+  for (const a of bytesExtra(mod)) nueva[a] = respaldo[a];
+  for (const [a, n] of regiones(mod)) for (let i = 0; i < n; i++) nueva[a + i] = respaldo[a + i];
+  return nueva;
+}
+// Writes everything: backup first (callback), writes, wait, read back and compare.
+async function ejecutarEscrituras(dev, mod, vieja, nueva, ganchos = {}) {
+  const w = planEscrituras(mod, vieja, nueva);
+  if (!w.length) return { escrituras: 0, verificado: true, mensaje: 'Nothing to save: the pedal already has these settings.' };
+  if (ganchos.respaldo) await ganchos.respaldo(vieja);
+  let ultimo = null;
+  for (let k = 0; k < w.length; k++) {
+    if (k) await dev.dormir(PAUSA_ESCRITURA);
+    const que = describir(mod, w[k][0]);
+    if (que !== ultimo && ganchos.avance) ganchos.avance('Saving ' + que + '…');
+    ultimo = que;
+    await escribirMem(dev, w[k][0], w[k][1]);
+  }
+  if (ganchos.avance) ganchos.avance('Waiting for the pedal to finish saving…');
+  await dev.dormir(ESPERA_FINAL);
+  const leida = await leerTodo(dev, mod, ganchos.avance);
+  const verificado = igual(leida, nueva);
+  return { escrituras: w.length, verificado, leida, mensaje: verificado ? 'Saved and checked: the pedal now has exactly what you chose.' : 'WARNING: what the pedal holds does NOT match what was saved. Please restore the backup.' };
+}
+
+// ---- TOML (the subset chocolate-cli uses) ----
+function sinComentario(l) {
+  let en = false, out = '';
+  for (const c of l) { if (c === '"') en = !en; if (c === '#' && !en) break; out += c; }
+  return out;
+}
+function equilibrado(s) {
+  let en = false, a = 0, b = 0;
+  for (const c of s) { if (c === '"') en = !en; if (en) continue; if (c === '[') a++; if (c === ']') a--; if (c === '{') b++; if (c === '}') b--; }
+  return a <= 0 && b <= 0;
+}
+function parseValor(s) {
+  let i = 0;
+  const salta = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  function valor() {
+    salta();
+    const c = s[i];
+    if (c === '"') { let j = i + 1, t = ''; while (j < s.length && s[j] !== '"') { t += s[j]; j++; } i = j + 1; return t; }
+    if (c === '[') { i++; const a = []; salta(); while (s[i] !== ']') { a.push(valor()); salta(); if (s[i] === ',') { i++; salta(); } } i++; return a; }
+    if (c === '{') { i++; const o = {}; salta(); while (s[i] !== '}') { salta(); const m = /^[A-Za-z0-9_]+/.exec(s.slice(i)); if (!m) throw new Error('invalid key near ' + s.slice(i, i + 20)); i += m[0].length; salta(); if (s[i] !== '=') throw new Error('missing "="'); i++; o[m[0]] = valor(); salta(); if (s[i] === ',') { i++; salta(); } } i++; return o; }
+    const m = /^(true|false|-?\d+)/.exec(s.slice(i));
+    if (!m) throw new Error('cannot understand the value: ' + s.slice(i, i + 20));
+    i += m[0].length;
+    return m[0] === 'true' ? true : m[0] === 'false' ? false : parseInt(m[0], 10);
+  }
+  const v = valor(); salta();
+  if (i < s.length) throw new Error('unexpected text: ' + s.slice(i, i + 20));
+  return v;
+}
+function parseToml(texto) {
+  const lineas = texto.split(/\r?\n/), raiz = {};
+  let actual = raiz;
+  for (let i = 0; i < lineas.length; i++) {
+    const l = sinComentario(lineas[i]).trim();
+    if (!l) continue;
+    let m = /^\[([A-Za-z0-9_.]+)\]$/.exec(l);
+    if (m) { actual = raiz; for (const k of m[1].split('.')) { if (actual[k] === undefined) actual[k] = {}; actual = actual[k]; } continue; }
+    m = /^([A-Za-z0-9_]+)\s*=\s*(.*)$/.exec(l);
+    if (!m) throw new Error('line ' + (i + 1) + ': cannot understand “' + l + '”');
+    let v = m[2];
+    while (!equilibrado(v)) { i++; if (i >= lineas.length) throw new Error('a list is not closed'); v += ' ' + sinComentario(lineas[i]).trim(); }
+    actual[m[1]] = parseValor(v.trim());
+  }
+  return raiz;
+}
+const entero = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+function validarMsg(it, donde) {
+  if (!it || typeof it !== 'object' || Array.isArray(it)) throw new Error(donde + ': each message must look like { pc = 5 }');
+  const extra = Object.keys(it).filter(k => !['pc', 'cc', 'value', 'ch'].includes(k));
+  if (extra.length) throw new Error(donde + ': unknown key(s): ' + extra.join(', '));
+  const ch = it.ch === undefined ? 1 : it.ch;
+  if (!entero(ch, 1, 16)) throw new Error(donde + ": 'ch' must be a whole number from 1 to 16");
+  if (('pc' in it) === ('cc' in it)) throw new Error(donde + ": use exactly one of 'pc' or 'cc'");
+  if ('pc' in it) { if ('value' in it) throw new Error(donde + ': PC has no value'); if (!entero(it.pc, 0, 127)) throw new Error(donde + ": 'pc' must be 0 to 127"); return { canal: ch, tipo: TIPO_PC, d1: it.pc, d2: 0 }; }
+  if (!entero(it.cc, 0, 127) || !entero(it.value, 0, 127)) throw new Error(donde + ": 'cc' and 'value' must be whole numbers from 0 to 127");
+  return { canal: ch, tipo: TIPO_CC, d1: it.cc, d2: it.value };
+}
+function validarPedal(sec, donde) {
+  if (!sec || typeof sec !== 'object' || Object.keys(sec).some(k => !['short', 'long', 'mode'].includes(k))) throw new Error('[' + donde + ']: use only short, long and mode');
+  const out = { modo: sec.mode === undefined ? WM_CORTO_LARGO : sec.mode };
+  if (![0, 2, 4].includes(out.modo)) throw new Error('[' + donde + ']: mode must be 0, 2 or 4');
+  for (const b of ['short', 'long']) {
+    const items = sec[b] === undefined ? [] : sec[b];
+    if (!Array.isArray(items)) throw new Error('[' + donde + '].' + b + ': must be a list');
+    if (items.length > SLOTS) throw new Error('[' + donde + '].' + b + ': at most ' + SLOTS + ' messages');
+    out[b] = items.map((it, k) => validarMsg(it, '[' + donde + '].' + b + '[' + (k + 1) + ']'));
+  }
+  return out;
+}
+// Parsed TOML -> validated configuration for the model.
+function cargarConfig(t, mod) {
+  t = JSON.parse(JSON.stringify(t));
+  const m = t.model; delete t.model;
+  if (m !== undefined && m !== mod.clave) throw new Error('this file is for model “' + m + '”, but your pedal is “' + mod.clave + '”');
+  const cfg = { grupos: t.groups === undefined ? null : t.groups, grupoActual: t.current_group === undefined ? null : t.current_group, interfaz: {}, pedales: {} };
+  delete t.groups; delete t.current_group;
+  if (t.interface !== undefined) {
+    const s = t.interface; delete t.interface;
+    const permitidas = ['type', 'codes'].concat(mod.polaridad !== null ? ['polarity_reversal'] : []);
+    const extra = Object.keys(s).filter(k => !permitidas.includes(k));
+    if (extra.length) throw new Error('[interface]: clave(s) desconocida(s): ' + extra.join(', ') + (extra.includes('polarity_reversal') ? ' (only exists on the Plus)' : ''));
+    if ('type' in s) { if (!(s.type in INTERFACES)) throw new Error('[interface].type: use "expression" or "trs-midi"'); cfg.interfaz.tipo = INTERFACES[s.type]; }
+    if ('polarity_reversal' in s) { if (typeof s.polarity_reversal !== 'boolean') throw new Error('[interface].polarity_reversal: true or false'); cfg.interfaz.polaridad = s.polarity_reversal; }
+    if ('codes' in s) {
+      if (!Array.isArray(s.codes) || s.codes.length > SLOTS) throw new Error('[interface].codes: a list of up to ' + SLOTS);
+      cfg.interfaz.codigos = s.codes.map((c, k) => {
+        const extraC = Object.keys(c).filter(x => !['cc', 'loose', 'step_on', 'ch'].includes(x));
+        if (extraC.length) throw new Error('[interface].codes[' + (k + 1) + ']: clave(s) desconocida(s): ' + extraC.join(', '));
+        const ch = c.ch === undefined ? 1 : c.ch;
+        if (!entero(ch, 1, 16) || !entero(c.cc, 0, 127) || !entero(c.loose, 0, 127) || !entero(c.step_on, 0, 127)) throw new Error('[interface].codes[' + (k + 1) + ']: ch 1-16; cc, loose and step_on 0-127 are required');
+        return { canal: ch, cc: c.cc, suelto: c.loose, paso: c.step_on };
+      });
+    }
+  }
+  if (mod.grupos === 1) {
+    if (cfg.grupos !== null || cfg.grupoActual !== null) throw new Error("'groups' and 'current_group' only exist on the Chocolate Plus");
+    for (const k of Object.keys(t)) if (!PEDALES.includes(k)) throw new Error('unknown section [' + k + '] (use A, B, C, D)');
+    for (const [nombre, sec] of Object.entries(t)) cfg.pedales[clavePedal(1, PEDALES.indexOf(nombre))] = validarPedal(sec, nombre);
+    return cfg;
+  }
+  for (const [k, sec] of Object.entries(t)) {
+    const mm = /^group([1-9])$/.exec(k);
+    if (!mm || +mm[1] > mod.grupos) throw new Error('unknown section [' + k + '] (use group1 to group' + mod.grupos + ')');
+    for (const [nombre, psec] of Object.entries(sec)) {
+      if (!PEDALES.includes(nombre)) throw new Error('[' + k + ']: use sub-sections A to D');
+      cfg.pedales[clavePedal(+mm[1], PEDALES.indexOf(nombre))] = validarPedal(psec, k + '.' + nombre);
+    }
+  }
+  for (const [n, v] of [['groups', cfg.grupos], ['current_group', cfg.grupoActual]]) if (v !== null && !entero(v, 1, mod.grupos)) throw new Error("'" + n + "' must be a whole number from 1 to " + mod.grupos);
+  return cfg;
+}
+function textoMsg(m) {
+  const ch = m.canal === 1 ? '' : ', ch = ' + m.canal;
+  if (m.tipo === TIPO_PC) return '{ pc = ' + m.d1 + ch + ' }';
+  if (m.tipo === TIPO_CC) return '{ cc = ' + m.d1 + ', value = ' + m.d2 + ch + ' }';
+  return '# type ' + m.tipo + ' not supported';
+}
+function aToml(mod, cfg, mem) {
+  const o = ['# ' + mod.titulo, '# Messages: { pc = N } or { cc = N, value = V }; ch is optional (default 1). mode: 0, 2 or 4 (default 4).', 'model = "' + mod.clave + '"', ''];
+  if (mem && mem[0] !== mod.modoAdv) o.push('# NOTE: the pedal is not in Advanced custom mode (mode = ' + mem[0] + ').', '');
+  if (mod.grupos > 1) { o.splice(3, 0, 'groups = ' + cfg.grupos, 'current_group = ' + cfg.grupoActual); }
+  const itf = cfg.interfaz || {};
+  const nombresItf = Object.fromEntries(Object.entries(INTERFACES).map(([k, v]) => [v, k]));
+  o.push('[interface]', 'type = "' + (nombresItf[itf.tipo] || 'expression') + '"');
+  if (mod.polaridad !== null) o.push('polarity_reversal = ' + (itf.polaridad ? 'true' : 'false'));
+  const cods = itf.codigos || [];
+  if (cods.length) { o.push('codes = ['); cods.forEach(c => o.push('  { cc = ' + c.cc + ', loose = ' + c.suelto + ', step_on = ' + c.paso + (c.canal !== 1 ? ', ch = ' + c.canal : '') + ' },')); o.push(']'); } else o.push('codes = []');
+  o.push('');
+  for (let g = 1; g <= mod.grupos; g++) for (let p = 0; p < 4; p++) {
+    const b = cfg.pedales[clavePedal(g, p)]; if (!b) continue;
+    o.push('[' + (mod.grupos > 1 ? 'group' + g + '.' : '') + PEDALES[p] + ']');
+    if (b.modo !== WM_CORTO_LARGO) o.push('mode = ' + b.modo);
+    for (const k of ['short', 'long']) {
+      if (b[k].length) { o.push(k + ' = ['); b[k].forEach(m => o.push('  ' + textoMsg(m) + ',')); o.push(']'); } else o.push(k + ' = []');
+    }
+    o.push('');
+  }
+  return o.join('\n');
+}
+const textoLegible = m => m.tipo === TIPO_PC ? 'PC ' + m.d1 + (m.canal !== 1 ? ' · channel ' + m.canal : '') : m.tipo === TIPO_CC ? 'CC ' + m.d1 + ' = ' + m.d2 + (m.canal !== 1 ? ' · channel ' + m.canal : '') : 'type ' + m.tipo + ' (' + m.d1 + ', ' + m.d2 + ')';
+// ==FIN-NUCLEO==
+
+// ================= user interface =================
+const $ = id => document.getElementById(id);
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+let midi = null, dev = null, puerta = crearPuerta(), mod = null, memoria = null, cfg = null, pendiente = null, respaldoAbierto = null, grupoVista = 1, monitorActivo = true, entradaActual = null;
+
+function estado(texto, clase, id = 'estado') { const e = $(id); e.hidden = false; e.className = 'estado ' + (clase || ''); e.textContent = texto; }
+function bajarArchivo(nombre, contenido, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || 'application/octet-stream' })); a.download = nombre; a.click(); }
+function marcaTiempo() { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); }
+
+function llenarPuertos() {
+  const llenar = (sel, puertos) => { sel.innerHTML = ''; puertos.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); }); sel.disabled = puertos.length === 0; };
+  const salidas = [...midi.outputs.values()], entradas = [...midi.inputs.values()];
+  llenar($('selSalida'), salidas); llenar($('selEntrada'), entradas);
+  const quiere = p => /sinco|footctrl|chocolate/i.test(p.name);
+  const s = salidas.find(quiere), e = entradas.find(quiere);
+  if (s) $('selSalida').value = s.id; if (e) $('selEntrada').value = e.id;
+  $('btnLeer').disabled = !(salidas.length && entradas.length);
+  if (!s) estado('I cannot find the pedal. Is it plugged in with the USB cable and switched on? Close the Chocolate phone app too, then unplug and replug it.', 'aviso'); else estado('Pedal found. Now press “Read the pedal”.', 'ok');
+}
+$('btnPermiso').onclick = async () => {
+  if (!navigator.requestMIDIAccess) { estado('This browser cannot talk to MIDI devices. Please open this page in Chrome, Edge or Firefox on a computer (Safari and phones do not work), from its normal web address.', 'error'); return; }
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); midi.onstatechange = llenarPuertos; llenarPuertos(); }
+  catch (e) { estado('Permission was not given, so the pedal cannot be used. Press “Allow access” again and choose Allow. (' + e.message + ')', 'error'); }
+};
+
+function crearDispositivo(entrada, salida) {
+  return {
+    dormir: pausa,
+    pedir(msg, vale, espera = 3000) {
+      if (!puerta.revisar(msg)) return Promise.reject(new Error('Blocked for safety: this page only sends changes you reviewed and approved.'));
+      return new Promise((resolve, reject) => {
+        let buf = [];
+        const fin = setTimeout(() => { entrada.removeEventListener('midimessage', oir); reject(new Error('the pedal did not answer in time')); }, espera);
+        function oir(ev) {
+          for (const b of ev.data) buf.push(b);
+          while (true) {
+            const i = buf.indexOf(0xF0), j = i < 0 ? -1 : buf.indexOf(0xF7, i);
+            if (i < 0 || j < 0) break;
+            const m = buf.slice(i, j + 1); buf = buf.slice(j + 1);
+            let r = null; try { r = vale(m); } catch (e) { r = null; }
+            if (r) { clearTimeout(fin); entrada.removeEventListener('midimessage', oir); resolve(r); return; }
+          }
+        }
+        entrada.addEventListener('midimessage', oir);
+        salida.send(msg);
+      });
+    }
+  };
+}
+
+let tras = '';
+$('btnLeer').onclick = async () => {
+  $('btnLeer').disabled = true;
+  try {
+    const entrada = midi.inputs.get($('selEntrada').value), salida = midi.outputs.get($('selSalida').value);
+    await entrada.open(); await salida.open();
+    dev = crearDispositivo(entrada, salida);
+    estado('Connecting to the pedal…');
+    let r;
+    try { r = await identificar(dev); } catch (e) { throw new Error('This port did not answer like the pedal. If you see two “SINCO” entries under Ports, try the other one. (' + e.message + ')'); }
+    mod = r.mod;
+    const a = await leerTodo(dev, mod, t => estado(mod.titulo + ' · firmware ' + r.id.version + '\n' + t)), b = await leerTodo(dev, mod);
+    if (!igual(a, b)) throw new Error('Two readings in a row gave different data, so nothing was used. Please press “Read the pedal” again.');
+    memoria = a; cfg = desdeMem(mod, memoria); pendiente = null; extras = {};
+    estado(mod.titulo + ' · firmware ' + r.id.version + '\nRead twice with identical results. ' + (tras || 'Nothing has been changed yet.'), 'ok'); tras = '';
+    iniciarMonitor(entrada);
+    mostrarTodo();
+  } catch (e) { estado(e.message, 'error'); }
+  $('btnLeer').disabled = false;
+};
+$('btnBajar').onclick = () => { if (memoria) bajarArchivo(mod.clave + '-' + marcaTiempo() + '.bin', Uint8Array.from(memoria)); };
+
+
+// ---- light / dark / automatic theme ----
+function aplicarTema(t) {
+  if (t === 'claro' || t === 'oscuro') document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;
+  try { if (t === 'auto') localStorage.removeItem('chocolate-web-tema'); else localStorage.setItem('chocolate-web-tema', t); } catch (e) {}
+  document.querySelectorAll('.tema button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
+}
+document.querySelector('.tema').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) aplicarTema(b.dataset.t); });
+aplicarTema(document.documentElement.dataset.tema || 'auto');
+// ---- tabs, steps and the start button ----
+function irTab(n) {
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== n);
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === n)));
+}
+document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) irTab(b.dataset.tab); });
+function pasoActual() { return !midi ? 0 : !memoria ? 1 : pendiente ? 3 : 2; }
+function dibujarPasos() {
+  const n = pasoActual();
+  document.querySelectorAll('#pasos li').forEach(li => { const i = +li.dataset.p; li.className = i < n ? 'hecho' : i === n ? 'ahora' : ''; });
+  $('ledBle').classList.toggle('parpadea', !memoria); dibujarVisor();
+  const be = $('btnEmpezar'); if (!be) return;
+  be.textContent = !midi ? '1 · Allow access' : '2 · Read the pedal';
+  be.disabled = !!midi && $('btnLeer').disabled;
+}
+$('btnEmpezar').onclick = () => { if (!midi) $('btnPermiso').click(); else if (!$('btnLeer').disabled) $('btnLeer').click(); };
+// ---- 7-segment display: shows and picks the mode ----
+var SEG7 = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g' };
+function digito7(ch, solo) {
+  const t = 8, H = (x0, x1, y) => x0 + ',' + y + ' ' + (x0 + t / 2) + ',' + (y - t / 2) + ' ' + (x1 - t / 2) + ',' + (y - t / 2) + ' ' + x1 + ',' + y + ' ' + (x1 - t / 2) + ',' + (y + t / 2) + ' ' + (x0 + t / 2) + ',' + (y + t / 2);
+  const V = (x, y0, y1) => x + ',' + y0 + ' ' + (x + t / 2) + ',' + (y0 + t / 2) + ' ' + (x + t / 2) + ',' + (y1 - t / 2) + ' ' + x + ',' + y1 + ' ' + (x - t / 2) + ',' + (y1 - t / 2) + ' ' + (x - t / 2) + ',' + (y0 + t / 2);
+  const P = { a: H(6, 44, 4), g: H(6, 44, 45), d: H(6, 44, 86), f: V(4, 6, 43), b: V(46, 6, 43), e: V(4, 47, 84), c: V(46, 47, 84) };
+  const on = SEG7[ch] || '';
+  return Object.keys(P).map(k => on.includes(k) ? '<polygon class="seg" points="' + P[k] + '"/>' : (solo ? '' : '<polygon class="seg off" points="' + P[k] + '"/>')).join('');
+}
+function mini7(n) {
+  const s = String(Math.min(n, 99)).padStart(2, '0');
+  return '<svg viewBox="0 0 114 92" aria-hidden="true"><g transform="translate(4 1) skewX(-5)" fill="currentColor">' + digito7(s[0], true) + '<g transform="translate(58 0)">' + digito7(s[1], true) + '</g></g></svg>';
+}
+var visorClave = '';
+function dibujarVisor() {
+  const g = $('mqDigitos'); if (!g) return;
+  const elegido = memoria ? ((pendiente && pendiente.nueva) ? pendiente.nueva[0] : memoria[0]) : null;
+  const pend = memoria ? elegido !== memoria[0] : false;
+  const clave = elegido + '|' + pend; if (clave === visorClave) return; visorClave = clave;
+  const t = elegido === null || elegido > 99 ? '--' : String(elegido).padStart(2, '0');
+  g.innerHTML = digito7(t[0]) + '<g transform="translate(60 0)">' + digito7(t[1]) + '</g>';
+  g.classList.toggle('pend', pend);
+  if (mod && $('listaModos').children.length) dibujarModos();
+  $('mqModoTxt').textContent = pend ? 'CHOSEN' : 'MODE';
+  document.querySelector('.maq-svg').classList.toggle('cargada', !!memoria);
+  $('mqPantalla').setAttribute('aria-valuenow', elegido === null ? '' : String(elegido));
+}
+function pasoModo(dir) {
+  if (!memoria || !mod) return;
+  const claves = Object.keys(MODOS_GLOBALES).map(Number).sort((a, b) => a - b);
+  const act = (pendiente && pendiente.nueva) ? pendiente.nueva[0] : memoria[0];
+  let i = claves.indexOf(act); if (i < 0) i = dir > 0 ? -1 : claves.length;
+  const v = claves[(i + dir + claves.length) % claves.length];
+  if (v === memoria[0]) { pendiente = null; ['previa', 'filaEscribir', 'resEscritura'].forEach(id => $(id).hidden = true); actualizarCambios(); estado('No change: the pedal is already in “' + MODOS_GLOBALES[v] + '”.', 'ok'); }
+  else cambiarModo(v);
+  dibujarVisor();
+}
+// ---- pedal replica ----
+function textoBoton(i) {
+  const m = memoria[0];
+  if (m === mod.modoAdv) {
+    const ps = cfg.pedales[clavePedal(grupoVista, i)], l = ps && ps.short && ps.short[0];
+    if (!l) return 'empty';
+    return (l.tipo === TIPO_CC ? 'CC ' : 'PC ') + l.d1 + (ps.short.length > 1 ? ' +' + (ps.short.length - 1) : '');
+  }
+  if (mod.control && m === 7) return 'CC ' + memoria[mod.control.ccs[i]];
+  if (mod.teclas != null && m === 10) return NOMBRES_TECLA[memoria[mod.teclas + mod.pasoTeclas * i]] || '?';
+  const t = BOTONES_MODO[m]; return t ? t[i] : '?';
+}
+function dibujarMaqueta() {
+  if (!memoria) return;
+  const m = memoria[0];
+  dibujarVisor();
+  for (let i = 0; i < 4; i++) $('mq' + i).textContent = textoBoton(i);
+  const grupos = [0, 1, mod.modoAdv, 11].includes(m);
+  $('mqE').textContent = grupos ? 'group ◀' : '—'; $('mqF').textContent = grupos ? 'group ▶' : '—';
+}
+function irABotones(idx) {
+  const cards = [...document.querySelectorAll('#pedales .pedal')];
+  idx.forEach(i => { const c = cards[i]; if (c) { c.classList.remove('destello'); void c.offsetWidth; c.classList.add('destello'); } });
+  const primera = cards[idx[0]]; if (primera) primera.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+$('maqueta').addEventListener('click', ev => {
+  const f = ev.target.closest('.maq-fl'); if (f) { pasoModo(+f.dataset.dir); return; }
+  const g = ev.target.closest('.maq-g'); if (g) irABotones(g.dataset.b.split(',').map(Number));
+});
+$('maqueta').addEventListener('keydown', ev => {
+  if (ev.target.id === 'mqPantalla' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) { ev.preventDefault(); pasoModo(ev.key === 'ArrowUp' ? 1 : -1); return; }
+  const g = ev.target.closest && ev.target.closest('.maq-g'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); irABotones(g.dataset.b.split(',').map(Number)); }
+});
+// ---- editor ----
+function mostrarTodo() {
+  ['secEditor', 'secCambios', 'secModo', 'secMonitor', 'vacio'].forEach(id => $(id).hidden = id === 'vacio');
+  $('chip').textContent = mod.titulo + ' connected'; $('chip').className = 'chip conectada';
+  ['btnBajar', 'btnGuardarPerfil', 'btnTomlVer', 'btnTomlAplicar', 'btnTomlBajar', 'btnPrueba'].forEach(id => $(id).disabled = false);
+  $('titModelo').textContent = '· ' + mod.titulo;
+  $('filaGrupo').hidden = mod.grupos === 1;
+  $('selGrupo').innerHTML = Array.from({ length: mod.grupos }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('');
+  grupoVista = 1;
+  dibujarEditor(); dibujarGlobal(); dibujarModos(); dibujarHex(); dibujarPerfiles(); dibujarRespaldos();
+}
+function dibujarModos() {
+  const elegido = (pendiente && pendiente.nueva) ? pendiente.nueva[0] : memoria[0];
+  $('listaModos').innerHTML = Object.entries(MODOS_GLOBALES).map(([v, n]) =>
+    '<button class="modo-op' + (+v === elegido && elegido !== memoria[0] ? ' pend' : '') + '" role="radio" aria-checked="' + (+v === elegido) + '" data-modo="' + v + '"><span class="n7">' + mini7(+v) + '</span><span class="nom">' + n + '</span>' + (+v === elegido && elegido !== memoria[0] ? '<small>chosen, not saved yet</small>' : +v === memoria[0] ? '<small>current</small>' : '') + '</button>').join('') +
+    (MODOS_GLOBALES[memoria[0]] === undefined ? '<button class="modo-op" role="radio" aria-checked="true" disabled><span>Other mode (' + memoria[0] + ')</span><small>current</small></button>' : '');
+}
+$('listaModos').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || b.disabled || !mod) return;
+  cambiarModo(+b.dataset.modo);
+});
+function cambiarModo(v) {
+  if (!entero(v, 0, 127)) { estado('That mode number is not valid.', 'error', 'previa'); return; }
+  if (v === memoria[0]) { pendiente = null; ['previa', 'filaEscribir', 'resEscritura'].forEach(id => $(id).hidden = true); actualizarCambios(); dibujarVisor(); estado('No change: the pedal stays in “' + MODOS_GLOBALES[v] + '”.', 'ok'); return; }
+  const nueva = memoria.slice(); nueva[0] = v;
+  prepararCambio(nueva, 'Change the mode to “' + (MODOS_GLOBALES[v] || 'number ' + v) + '”. Your saved buttons are not erased.');
+}
+function dibujarGlobal() {
+  const n = MODOS_GLOBALES[memoria[0]] || 'other mode (' + memoria[0] + ')';
+  $('global').innerHTML = '<b>Current pedal mode:</b> ' + n + (memoria[0] !== mod.modoAdv ? ' <span class="aviso">(not “Advanced custom mode”: saving button changes will switch the pedal to it)</span>' : '');
+}
+function resumenMemoria() {
+  const nz = []; memoria.forEach((b, i) => { if (b) nz.push(i + '=' + b); });
+  return mod.clave + ' mode=' + memoria[0] + ' bytes=' + memoria.length + '\nNON-ZERO ' + nz.length + ': ' + nz.join(' ');
+}
+$('btnCopiarMem').onclick = async () => {
+  const t = resumenMemoria();
+  try { await navigator.clipboard.writeText(t); $('resCopia').textContent = 'Copied (' + t.length + ' characters). Paste it where you need it.'; }
+  catch (e) { $('resCopia').textContent = 'Could not copy automatically; the summary is below.'; $('hex').textContent = t + '\n\n' + $('hex').textContent; }
+};
+function dibujarHex() {
+  $('btnCopiarMem').disabled = false;
+  let h = ''; for (let i = 0; i < memoria.length; i += 16) h += String(i).padStart(5, '0') + '  ' + memoria.slice(i, i + 16).map(b => b.toString(16).padStart(2, '0')).join(' ') + '\n';
+  $('hex').textContent = h;
+}
+function filaMsg(m, g, p, b, i) {
+  const esCC = m.tipo === TIPO_CC;
+  return '<div class="msg" data-g="' + g + '" data-p="' + p + '" data-b="' + b + '" data-i="' + i + '">' +
+    '<select data-f="tipo"><option value="1"' + (esCC ? ' selected' : '') + '>CC (control)</option><option value="0"' + (!esCC ? ' selected' : '') + '>PC (preset)</option></select>' +
+    '<input type="number" data-f="d1" min="0" max="127" value="' + m.d1 + '" title="number">' +
+    (esCC ? '<input type="number" data-f="d2" min="0" max="127" value="' + m.d2 + '" title="value">' : '') +
+    '<span class="nota">channel</span><input type="number" data-f="canal" min="1" max="16" value="' + m.canal + '">' +
+    '<button data-accion="quitar" title="Remove">×</button></div>';
+}
+function actualizarCambios() {
+  const b = $('contCambios');
+  try { const n = planEscrituras(mod, memoria, memoriaEditada()).length; b.textContent = n ? n + (n === 1 ? ' change to save' : ' changes to save') : 'No changes'; b.className = 'badge-cambios' + (n ? ' hay' : ''); }
+  catch (e) { b.textContent = 'Check the values'; b.className = 'badge-cambios hay'; }
+}
+// ---- Custom keyboard / Custom control settings (single bytes, separate from the message editor) ----
+let extras = {};
+const NOMBRES_TECLA = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '↑', '↓', '←', '→', 'Page Up', 'Page Down', 'Space', 'Enter'];
+// ---- effect library: MIDI messages that popular devices RECEIVE (values as given in the makers' public manuals) ----
+// v = value sent. "?" items come from secondary summaries and should be confirmed in the manual.
+function crearLibreria() {
+  const on = (n, cc) => [{ n: n + ' on', cc, v: 127 }, { n: n + ' off', cc, v: 0 }];
+  const fs = (pre, ini, cuantos, n0 = 1) => Array.from({ length: cuantos }, (_, i) => ({ n: pre + (n0 + i), cc: ini + i, v: 127 }));
+  const snaps = k => Array.from({ length: k }, (_, i) => ({ n: 'Snapshot ' + (i + 1), cc: 69, v: i }));
+  const comun = [{ n: 'Tap tempo', cc: 64, v: 127 }, ...on('Tuner', 68), { n: 'Next preset', cc: 72, v: 127 }, { n: 'Previous preset', cc: 72, v: 0 }];
+  const looper = [{ n: 'Looper: record', cc: 60, v: 127 }, { n: 'Looper: overdub', cc: 60, v: 0 }, { n: 'Looper: play', cc: 61, v: 127 }, { n: 'Looper: stop', cc: 61, v: 0 },
+    { n: 'Looper: play once', cc: 62, v: 127 }, { n: 'Looper: undo', cc: 63, v: 127 }, { n: 'Looper: reverse', cc: 65, v: 127 }, { n: 'Looper: forward', cc: 65, v: 0 },
+    { n: 'Looper: half speed', cc: 66, v: 127 }, { n: 'Looper: full speed', cc: 66, v: 0 }, ...on('Looper', 67)];
+  const L6 = 'https://helixhelp.netlify.app/tips-and-guides/universal/midi';
+  return [
+    { nombre: 'Line 6 Helix / Helix LT / Rack', fuente: L6, nota: 'PC picks the preset. Setlist: CC 32 = 0–7.', items: [...snaps(8), ...comun, ...fs('Footswitch FS', 49, 5), ...fs('Footswitch FS', 54, 5, 7), ...looper] },
+    { nombre: 'Line 6 HX Stomp / HX Stomp XL', fuente: L6, nota: 'Listens on channel 1 by default. Snapshot CC 69: 0–2, next = 8, previous = 9.', items: [...snaps(3), { n: 'Next snapshot', cc: 69, v: 8 }, { n: 'Previous snapshot', cc: 69, v: 9 }, ...comun, { n: 'All effects bypassed', cc: 70, v: 0 }, { n: 'All effects on', cc: 70, v: 127 }, ...fs('Footswitch FS', 49, 5), ...fs('Footswitch FS', 54, 3, 6).map(x => ({ ...x, n: x.n + ' (XL only)' })), ...looper] },
+    { nombre: 'Line 6 HX Effects', fuente: L6, nota: 'Listens on channel 1. Snapshot CC 69: 0–3, next = 8, previous = 9.', items: [...snaps(4), { n: 'Next snapshot', cc: 69, v: 8 }, { n: 'Previous snapshot', cc: 69, v: 9 }, ...comun, { n: 'All effects bypassed', cc: 70, v: 0 }, { n: 'All effects on', cc: 70, v: 127 }, ...fs('Footswitch FS', 49, 6), ...looper] },
+    { nombre: 'Neural DSP Quad Cortex', fuente: 'https://neuraldsp.com/manual/quad-cortex', nota: 'Channel is set in the Quad Cortex MIDI settings. Items marked (?) come from a summary: confirm them in the manual.', items: [
+      ...on('Tuner', 45), { n: 'Tap tempo', cc: 44, v: 127 }, { n: 'Mode slot 1 (Preset by default)', cc: 47, v: 0 }, { n: 'Mode slot 2 (Scene by default)', cc: 47, v: 1 }, { n: 'Mode slot 3 (Stomp by default)', cc: 47, v: 2 }, ...on('Gig View', 46),
+      ...Array.from({ length: 8 }, (_, i) => ({ n: 'Scene ' + 'ABCDEFGH'[i] + ' (?)', cc: 43, v: i, dudoso: true })), ...Array.from({ length: 8 }, (_, i) => ({ n: 'Footswitch ' + 'ABCDEFGH'[i] + ' (?)', cc: 35 + i, v: 127, dudoso: true }))] },
+    { nombre: 'HeadRush Prime', fuente: 'https://cdn.inmusicbrands.com/HeadRush/prime/HeadRush%20Prime%20-%20User%20Guide%20-%20v1.0.pdf', nota: 'From the Prime guide, “External MIDI Control”. The guide does not give a value, so 127 is used. Other HeadRush models may differ: check their manual.', items: [
+      ...fs('Footswitch ', 49, 12), { n: 'Tap tempo', cc: 64, v: 127 }, { n: 'Looper: half speed', cc: 65, v: 127 }, { n: 'Looper: double speed', cc: 66, v: 127 }, { n: 'Looper: half loop', cc: 67, v: 127 }, { n: 'Looper: double loop', cc: 68, v: 127 },
+      { n: 'Looper: start / stop', cc: 69, v: 127 }, { n: 'Looper: record', cc: 70, v: 127 }, { n: 'Looper: insert', cc: 71, v: 127 }, { n: 'Looper: peel', cc: 72, v: 127 }, { n: 'Looper: mute', cc: 73, v: 127 }, { n: 'Looper: reverse', cc: 74, v: 127 },
+      ...Array.from({ length: 14 }, (_, i) => ({ n: 'Block ' + (i + 1) + ' on/off', cc: 75 + i, v: 127 }))] },
+    { nombre: 'Fractal Audio Axe-Fx III / FM3 / FM9', fuente: 'https://wiki.fractalaudio.com/wiki/index.php?title=MIDI', nota: 'These have no fixed CC numbers: you choose them in the device’s own MIDI/Remote menu. Use “Add a message” and type the numbers you assigned.', items: [] }
+  ];
+}
+const LIBRERIA = crearLibreria();
+function opcionesLib() {
+  return '<option value="">+ Add an effect…</option>' + LIBRERIA.filter(d => d.items.length).map((d, di) => '<optgroup label="' + esc(d.nombre) + '">' +
+    d.items.map((it, ii) => '<option value="' + LIBRERIA.indexOf(d) + ':' + ii + '">' + esc(it.n) + ' — CC ' + it.cc + ' = ' + it.v + '</option>').join('') + '</optgroup>').join('');
+}
+function dibujarTablaLibreria() {
+  $('tablaLibreria').innerHTML = LIBRERIA.map(d => '<details><summary><b>' + esc(d.nombre) + '</b></summary><div class="interior"><p class="nota">' + esc(d.nota) + ' Source: <a href="' + d.fuente + '" target="_blank" rel="noopener">' + esc(d.fuente.replace(/^https:\/\//, '').slice(0, 60)) + '</a></p>' +
+    (d.items.length ? '<table><tr><th>Effect</th><th>CC number</th><th>Value</th></tr>' + d.items.map(it => '<tr><td>' + esc(it.n) + '</td><td>' + it.cc + '</td><td>' + it.v + '</td></tr>').join('') + '</table>' : '') + '</div></details>').join('');
+}
+const conExtras = m => { const o = m.slice(); for (const [a, v] of Object.entries(extras)) o[+a] = v; return o; };
+const memoriaEditada = () => conExtras(aplicarEdicion(mod, memoria, cfg));
+function dibujarAjustesModo() {
+  const c = $('ajustesModo'), m = memoria[0], v = a => (a in extras ? extras[a] : memoria[a]);
+  if (mod.teclas == null || (m !== 10 && m !== 7)) { c.hidden = true; c.innerHTML = ''; return; }
+  c.hidden = false;
+  if (m === 10) {
+    c.innerHTML = '<h3>Computer key for each button</h3><div class="rejilla">' + [0, 1, 2, 3].map(i => { const a = mod.teclas + mod.pasoTeclas * i;
+      return '<label>Button ' + PEDALES[i] + '<select data-x="' + a + '">' + NOMBRES_TECLA.map((n, k) => '<option value="' + k + '"' + (v(a) === k ? ' selected' : '') + '>' + n + '</option>').join('') + (v(a) >= NOMBRES_TECLA.length ? '<option value="' + v(a) + '" selected>code ' + v(a) + '</option>' : '') + '</select></label>'; }).join('') +
+      '</div><p class="nota" style="margin:8px 0 0">Z, ↑, Space and Enter were checked on a real pedal; the other keys follow the same order as the maker’s app.</p>';
+  } else {
+    c.innerHTML = '<h3>Custom control values</h3><div class="rejilla">' + mod.control.ccs.map((a, i) => '<label>CC of button ' + PEDALES[i] + '<input type="number" min="0" max="127" data-x="' + a + '" value="' + v(a) + '"></label>').join('') +
+      '<label>CC of the expression pedal<input type="number" min="0" max="127" data-x="' + mod.control.pedal + '" value="' + v(mod.control.pedal) + '"></label>' +
+      '<label>Channel (1–16)<input type="number" min="1" max="16" data-x="' + mod.control.canal + '" data-canal="1" value="' + (v(mod.control.canal) + 1) + '"></label></div>' +
+      '<p class="nota" style="margin:8px 0 0">The “visual behavior” switch of each button cannot be edited here yet.</p>';
+  }
+}
+$('ajustesModo').addEventListener('change', ev => {
+  const e = ev.target, a = +e.dataset.x; if (Number.isNaN(a)) return;
+  let val = +e.value; if (e.dataset.canal) val -= 1;
+  if (!Number.isInteger(val) || val < 0 || val > 127) { e.value = (a in extras ? extras[a] : memoria[a]) + (e.dataset.canal ? 1 : 0); return; }
+  if (val === memoria[a]) delete extras[a]; else extras[a] = val;
+  actualizarCambios();
+});
+function dibujarEditor() {
+  dibujarMaqueta();
+  const cont = $('pedales'); cont.innerHTML = '';
+  const noAdv = memoria[0] !== mod.modoAdv;
+  dibujarAjustesModo();
+  cont.classList.toggle('inactivo', noAdv); $('avisoModo').hidden = !noAdv; document.querySelector('#secEditor .explica').hidden = noAdv;
+  if (noAdv) {
+    let bm = BOTONES_MODO[memoria[0]], extra = '';
+    if (memoria[0] === 6) extra = 'This mode controls the maker’s own devices (see their manual).';
+    if (memoria[0] === 7) { bm = [2, 4, 6, 8].map(i => 'CC ' + memoria[i]).concat(['?', '?']); extra = ' Channel ' + (memoria[1] + 1) + '; expression pedal: CC ' + memoria[10] + '. Read from the pedal.'; }
+    $('avisoModo').innerHTML = '<b>' + esc(MODOS_GLOBALES[memoria[0]] || 'Modo ' + memoria[0]) + '</b> — this is what the buttons do in this mode:' +
+      (bm ? '<div class="botones-modo">' + ['A', 'B', 'C', 'D', 'E (A+B)', 'F (C+D)'].map((n, i) => '<div class="bm' + (i > 3 ? ' combo' : '') + '"><b>' + n + '</b><span>' + esc(bm[i] === '?' ? 'not documented' : bm[i]) + '</span></div>').join('') + '</div>' : ' no description available.') +
+      '<div style="opacity:.8;margin-top:6px">' + esc(extra) + ' The messages below only work in Advanced custom mode.</div>';
+  }
+  for (let p = 0; p < 4; p++) {
+    const b = cfg.pedales[clavePedal(grupoVista, p)];
+    const rot = b.modo === 2 ? ['When pressed', 'When released'] : b.modo === 4 ? ['Short press', 'Long press'] : ['List A', 'List B'];
+    const d = document.createElement('div'); d.className = 'pedal';
+    d.innerHTML = '<h3>Button ' + PEDALES[p] + '</h3>' +
+      '<div class="tipo"><label style="margin:0">Button type</label></div><select data-p="' + p + '" data-f="modoPedal">' +
+      [0, 2, 4].map(v => '<option value="' + v + '"' + (b.modo === v ? ' selected' : '') + '>' + MODOS_PEDAL[v] + '</option>').join('') + '</select>' +
+      ['short', 'long'].map((k, ki) => '<div class="banco">' + rot[ki] + '</div>' + b[k].map((m, i) => filaMsg(m, grupoVista, p, k, i)).join('') +
+        (b[k].length < SLOTS ? '<button data-accion="agregar" data-g="' + grupoVista + '" data-p="' + p + '" data-b="' + k + '">+ Add a message</button><select class="lib" data-accion="lib" data-g="' + grupoVista + '" data-p="' + p + '" data-b="' + k + '" aria-label="Add an effect">' + opcionesLib() + '</select>' : '')).join('');
+    cont.appendChild(d);
+  }
+  actualizarCambios();
+  // jack interface
+  const it = cfg.interfaz;
+  $('interfaz').innerHTML = '<div class="fila"><label style="margin:0">Jack type</label><select id="selInterfaz"><option value="0"' + (it.tipo === 0 ? ' selected' : '') + '>Expression Pedal</option><option value="1"' + (it.tipo === 1 ? ' selected' : '') + '>TRS-MIDI</option></select>' +
+    (mod.polaridad !== null ? '<label style="margin:0"><input type="checkbox" id="chkPol"' + (it.polaridad ? ' checked' : '') + '> Polarity reversal</label>' : '') + '</div>' +
+    (mod.grupos > 1 ? '<div class="fila"><label style="margin:0">Number of groups</label><input type="number" id="numGrupos" min="1" max="' + mod.grupos + '" value="' + cfg.grupos + '"><label style="margin:0">Current group</label><input type="number" id="numGrupoAct" min="1" max="' + mod.grupos + '" value="' + cfg.grupoActual + '"></div>' : '') +
+    '<div class="banco">External codes (CC / released / pressed / channel)</div>' +
+    it.codigos.map((c, i) => '<div class="msg" data-cod="' + i + '"><span class="nota">CC</span><input type="number" data-fc="cc" min="0" max="127" value="' + c.cc + '"><span class="nota">released</span><input type="number" data-fc="suelto" min="0" max="127" value="' + c.suelto + '"><span class="nota">pressed</span><input type="number" data-fc="paso" min="0" max="127" value="' + c.paso + '"><span class="nota">channel</span><input type="number" data-fc="canal" min="1" max="16" value="' + c.canal + '"><button data-accion="quitarCod">×</button></div>').join('') +
+    (it.codigos.length < SLOTS ? '<button data-accion="agregarCod">+ Add a code</button>' : '');
+}
+function numero(el) { const v = parseInt(el.value, 10); return Number.isNaN(v) ? 0 : Math.max(+el.min || 0, Math.min(+el.max || 127, v)); }
+$('selGrupo').onchange = e => { grupoVista = +e.target.value; dibujarEditor(); };
+$('pedales').addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.dataset.f === 'modoPedal') { cfg.pedales[clavePedal(grupoVista, +t.dataset.p)].modo = +t.value; dibujarEditor(); return; }
+  if (t.dataset.accion === 'lib') {
+    if (!t.value) return;
+    const [di, ii] = t.value.split(':').map(Number), it = LIBRERIA[di].items[ii], lista = cfg.pedales[clavePedal(+t.dataset.g, +t.dataset.p)][t.dataset.b];
+    if (lista.length >= SLOTS) estado('This list already has the maximum of ' + SLOTS + ' messages.', 'aviso', 'previa'); else lista.push({ canal: 1, tipo: TIPO_CC, d1: it.cc, d2: it.v });
+    dibujarEditor(); return;
+  }
+  const fila = t.closest('.msg'); if (!fila || !t.dataset.f) return;
+  const m = cfg.pedales[clavePedal(+fila.dataset.g, +fila.dataset.p)][fila.dataset.b][+fila.dataset.i];
+  if (t.dataset.f === 'tipo') { m.tipo = +t.value; if (m.tipo === TIPO_PC) m.d2 = 0; dibujarEditor(); return; }
+  m[t.dataset.f] = numero(t); t.value = m[t.dataset.f]; actualizarCambios();
+});
+$('pedales').addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.accion === 'agregar') { cfg.pedales[clavePedal(+t.dataset.g, +t.dataset.p)][t.dataset.b].push({ canal: 1, tipo: TIPO_CC, d1: 0, d2: 127 }); dibujarEditor(); }
+  if (t.dataset.accion === 'quitar') { const f = t.closest('.msg'); cfg.pedales[clavePedal(+f.dataset.g, +f.dataset.p)][f.dataset.b].splice(+f.dataset.i, 1); dibujarEditor(); }
+});
+$('interfaz').addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'selInterfaz') cfg.interfaz.tipo = +t.value;
+  else if (t.id === 'chkPol') cfg.interfaz.polaridad = t.checked;
+  else if (t.id === 'numGrupos') { cfg.grupos = numero(t); if (cfg.grupoActual > cfg.grupos) cfg.grupoActual = cfg.grupos; dibujarEditor(); }
+  else if (t.id === 'numGrupoAct') cfg.grupoActual = numero(t);
+  else if (t.dataset.fc) { const c = cfg.interfaz.codigos[+t.closest('.msg').dataset.cod]; c[t.dataset.fc] = numero(t); t.value = c[t.dataset.fc]; }
+  actualizarCambios();
+});
+$('interfaz').addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.accion === 'agregarCod') { cfg.interfaz.codigos.push({ canal: 1, cc: 0, suelto: 0, paso: 127 }); dibujarEditor(); }
+  if (t.dataset.accion === 'quitarCod') { cfg.interfaz.codigos.splice(+t.closest('.msg').dataset.cod, 1); dibujarEditor(); }
+});
+$('btnVolver').onclick = () => { extras = {}; cfg = desdeMem(mod, memoria); pendiente = null; $('previa').hidden = true; $('filaEscribir').hidden = true; dibujarEditor(); };
+
+// ---- automatic backups in the browser ----
+const CLAVE_RESP = 'chocolate-web-respaldos', CLAVE_BAJAR = 'chocolate-web-bajar', MAX_RESP = 20;
+function aB64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 4096) s += String.fromCharCode.apply(null, bytes.slice(i, i + 4096)); return btoa(s); }
+const deB64 = s => Array.from(atob(s), c => c.charCodeAt(0));
+function leerResp() { try { return JSON.parse(localStorage.getItem(CLAVE_RESP) || '[]'); } catch (e) { return []; } }
+function guardarResp(l) { try { localStorage.setItem(CLAVE_RESP, JSON.stringify(l)); return true; } catch (e) { return false; } }
+// returns false if it could not save in the browser (then a file is downloaded so there is always a backup)
+function respaldarEnNavegador(bytes, motivo) {
+  const l = leerResp();
+  l.unshift({ id: Date.now(), fecha: new Date().toLocaleString(), clave: mod.clave, motivo, b64: aB64(bytes) });
+  return guardarResp(l.slice(0, MAX_RESP));
+}
+function dibujarRespaldos() {
+  const l = leerResp(), c = $('listaResp');
+  c.innerHTML = l.length ? l.map(r => '<div class="resp"><span class="quien">' + esc(r.fecha) + '<small>' + esc(r.motivo) + ' · ' + esc(r.clave) + '</small></span>' +
+    '<span><button data-r="' + r.id + '" data-a="restaurar"' + (mod && mod.clave === r.clave ? '' : ' disabled') + '>Restore</button> <button data-r="' + r.id + '" data-a="bajar">Download</button> <button class="peligro" data-r="' + r.id + '" data-a="borrar">×</button></span></div>').join('')
+    : '<p class="nota" style="margin:0">No backups yet. One is created automatically each time you save to the pedal.</p>';
+}
+$('listaResp').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || b.disabled) return;
+  const l = leerResp(), r = l.find(x => String(x.id) === b.dataset.r); if (!r) return;
+  if (b.dataset.a === 'bajar') bajarArchivo(r.clave + '-' + r.fecha.replace(/[^\d]+/g, '') + '.bin', Uint8Array.from(deB64(r.b64)));
+  if (b.dataset.a === 'borrar') { guardarResp(l.filter(x => x !== r)); dibujarRespaldos(); }
+  if (b.dataset.a === 'restaurar') { try { prepararCambio(aplicarRespaldo(mod, memoria, deB64(r.b64)), 'Restore the backup from ' + r.fecha + '.'); } catch (e) { estado(e.message, 'error', 'previa'); } }
+});
+try { $('chkBajar').checked = localStorage.getItem(CLAVE_BAJAR) === '1'; } catch (e) { /* no storage available */ }
+$('chkBajar').onchange = e => { try { localStorage.setItem(CLAVE_BAJAR, e.target.checked ? '1' : '0'); } catch (x) { /* nothing */ } };
+// Stores the backup taken before a write; downloads a file if requested or if the browser could not keep it.
+function respaldoPrevio(bytes, motivo, sufijo) {
+  const guardado = respaldarEnNavegador(bytes, motivo);
+  if (!guardado || $('chkBajar').checked) bajarArchivo(mod.clave + '-' + marcaTiempo() + '-' + sufijo + '.bin', Uint8Array.from(bytes));
+  dibujarRespaldos();
+  return guardado;
+}
+
+// ---- preview and writing ----
+// Readable list of what changes, button by button.
+function resumenCambios(vieja, nueva) {
+  const a = desdeMem(mod, vieja), b = desdeMem(mod, nueva), out = [];
+  const txt = ms => ms.length ? ms.map(textoLegible).join(', ') : '(empty)';
+  if (vieja[0] !== nueva[0]) out.push('Mode: ' + (MODOS_GLOBALES[vieja[0]] || vieja[0]) + '  →  ' + (MODOS_GLOBALES[nueva[0]] || nueva[0]));
+  if (a.interfaz.tipo !== b.interfaz.tipo) out.push('Jack: ' + (a.interfaz.tipo ? 'TRS-MIDI' : 'Expression Pedal') + '  →  ' + (b.interfaz.tipo ? 'TRS-MIDI' : 'Expression Pedal'));
+  if (JSON.stringify(a.interfaz.codigos) !== JSON.stringify(b.interfaz.codigos)) out.push('External codes: ' + a.interfaz.codigos.length + '  →  ' + b.interfaz.codigos.length + ' lines');
+  if (a.grupos !== b.grupos || a.grupoActual !== b.grupoActual) out.push('Groups: ' + a.grupos + ' (current ' + a.grupoActual + ')  →  ' + b.grupos + ' (current ' + b.grupoActual + ')');
+  for (const k of Object.keys(b.pedales)) {
+    const [g, p] = k.split('-').map(Number), x = a.pedales[k], y = b.pedales[k], donde = (mod.grupos > 1 ? 'Group ' + g + ', ' : '') + 'Button ' + PEDALES[p];
+    if (x.modo !== y.modo) out.push(donde + ', type: ' + (MODOS_PEDAL[x.modo] || x.modo) + '  →  ' + (MODOS_PEDAL[y.modo] || y.modo));
+    for (const [bk, rot] of [['short', y.modo === 2 ? 'when pressed' : 'short press'], ['long', y.modo === 2 ? 'when released' : 'long press']])
+      if (JSON.stringify(x[bk]) !== JSON.stringify(y[bk])) out.push(donde + ', ' + rot + ': ' + txt(x[bk]) + '  →  ' + txt(y[bk]));
+  }
+  return out.length ? out.join('\n') : '(internal changes with no visible effect)';
+}
+function prepararCambio(nueva, titulo) {
+  const w = planEscrituras(mod, memoria, nueva);
+  pendiente = { nueva, w, titulo };
+  $('filaEscribir').hidden = true; $('resEscritura').hidden = true; $('btnEscribir').disabled = false;
+  if (!w.length) { estado(titulo + '\nNothing to save: the pedal already has these settings.', 'ok', 'previa'); pendiente = null; return; }
+  const resumen = [...new Set(w.map(([a]) => describir(mod, a)))];
+  estado(titulo + '\nThis will send ' + w.length + (w.length === 1 ? ' update' : ' updates') + ' to the pedal (' + resumen.join('; ') + ').\n\n' + resumenCambios(memoria, nueva), 'aviso', 'previa');
+  puerta.permitir(w);
+  $('filaEscribir').hidden = false;
+}
+$('btnPrevia').onclick = () => { try { prepararCambio(memoriaEditada(), 'Your changes.'); } catch (e) { estado(e.message, 'error', 'previa'); } };
+$('btnEscribir').onclick = async () => {
+  if (!pendiente) return;
+  let guardadoEnNavegador = false;
+  $('btnEscribir').disabled = true; puerta.habilitada = true;
+  try {
+    const r = await ejecutarEscrituras(dev, mod, memoria, pendiente.nueva, {
+      respaldo: async v => { guardadoEnNavegador = respaldoPrevio(v, 'Before: ' + pendiente.titulo.replace(/\.$/, ''), 'before-saving'); },
+      avance: t => estado(t, '', 'resEscritura')
+    });
+    estado(r.mensaje + (r.escrituras ? '\nUpdates sent: ' + r.escrituras + '. ' + (guardadoEnNavegador ? 'The previous settings were saved as a backup in this browser (see “Presets & backups”).' : 'The backup could not be kept in this browser, so a file was downloaded instead.') + ' To be extra sure, switch the pedal off and on and read it again.' : ''), r.verificado ? 'ok' : 'error', 'resEscritura');
+    if (r.leida) { memoria = r.leida; cfg = desdeMem(mod, memoria); pendiente = null; mostrarTodo(); $('filaEscribir').hidden = true; }
+    if (r.escrituras) { tras = 'Read again after saving: this is what the pedal holds now.'; puerta.habilitada = false; await $('btnLeer').onclick(); }
+  } catch (e) { estado('Something went wrong while saving: ' + e.message + '\nRead the pedal again and, if needed, restore the backup made just before.', 'error', 'resEscritura'); }
+  puerta.habilitada = false; $('btnEscribir').disabled = !pendiente;
+};
+
+// ---- write test: one byte (jack interface) with the value it already has; changes nothing if all goes well ----
+$('btnPrueba').onclick = async () => {
+  const b = $('btnPrueba'); b.disabled = true;
+  try {
+    const addr = mod.interfaz, valor = memoria[addr];
+    respaldoPrevio(memoria, 'Before the write test', 'before-test');
+    puerta.permitir([[addr, [valor]]]); puerta.habilitada = true;
+    estado('Sending one value (position ' + addr + ', value ' + valor + ', the same it already has)…', '', 'resPrueba');
+    await escribirMem(dev, addr, [valor]);
+    estado('The pedal accepted it. Reading back to compare…', '', 'resPrueba');
+    await pausa(ESPERA_FINAL);
+    puerta.habilitada = false;
+    const leida = await leerTodo(dev, mod);
+    estado(igual(leida, memoria) ? 'TEST PASSED: the pedal accepted the write and is identical to before. A backup was saved.' : 'The pedal accepted the write but the data now differs from before. Restore the backup that was saved.', igual(leida, memoria) ? 'ok' : 'error', 'resPrueba');
+  } catch (e) { estado('The test failed: ' + e.message + '\n(If it says the pedal did not answer, it does not accept saving this way.)', 'error', 'resPrueba'); }
+  puerta.habilitada = false; b.disabled = false;
+};
+
+// ---- global mode ----
+
+
+// ---- backups ----
+$('archivo').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  const bytes = Array.from(new Uint8Array(await f.arrayBuffer()));
+  const m = Object.values(MODELOS).find(x => x.memoria === bytes.length), c = $('comparacion');
+  if (!m) { estado(f.name + ' is not a backup of a Chocolate pedal (it has ' + bytes.length + ' bytes).', 'error', 'comparacion'); respaldoAbierto = null; $('btnRestaurar').disabled = true; return; }
+  respaldoAbierto = { nombre: f.name, bytes, mod: m };
+  if (memoria && mod === m) {
+    const dif = []; memoria.forEach((x, i) => { if (x !== bytes[i]) dif.push(i); });
+    estado(dif.length ? f.name + ' differs from the pedal in ' + dif.length + ' places.' : f.name + ' is identical to what the pedal holds now.', dif.length ? 'aviso' : 'ok', 'comparacion');
+    $('btnRestaurar').disabled = false;
+  } else estado(f.name + ': a backup for the ' + m.titulo + '. Read the pedal to compare or restore it.' + '\n\n' + aToml(m, desdeMem(m, bytes), bytes), '', 'comparacion');
+};
+$('btnRestaurar').onclick = () => {
+  try { prepararCambio(aplicarRespaldo(mod, memoria, respaldoAbierto.bytes), 'Restore ' + respaldoAbierto.nombre + '.'); }
+  catch (e) { estado(e.message, 'error', 'previa'); }
+};
+
+// ---- presets and TOML ----
+const CLAVE_PERFILES = 'chocolate-web-perfiles';
+const leerPerfiles = () => { try { return JSON.parse(localStorage.getItem(CLAVE_PERFILES) || '{}'); } catch (e) { return {}; } };
+const guardarPerfiles = p => { try { localStorage.setItem(CLAVE_PERFILES, JSON.stringify(p)); } catch (e) { estado('Could not save in this browser: ' + e.message, 'error', 'resToml'); } };
+function mezclar(base, nueva) {
+  for (const [k, v] of Object.entries(nueva.pedales)) base.pedales[k] = v;
+  if (nueva.interfaz.tipo !== undefined) base.interfaz.tipo = nueva.interfaz.tipo;
+  if (nueva.interfaz.polaridad !== undefined) base.interfaz.polaridad = nueva.interfaz.polaridad;
+  if (nueva.interfaz.codigos) base.interfaz.codigos = nueva.interfaz.codigos;
+  if (nueva.grupos != null) base.grupos = nueva.grupos;
+  if (nueva.grupoActual != null) base.grupoActual = nueva.grupoActual;
+  return base;
+}
+// memory that would result from applying a preset (TOML) on what the pedal holds
+const memoriaDePerfil = texto => aplicarEdicion(mod, memoria, mezclar(desdeMem(mod, memoria), cargarConfig(parseToml(texto), mod)));
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function textoMsgs(l) { return l.length ? l.map(m => (m.tipo === TIPO_CC ? 'CC ' + m.d1 + '=' + m.d2 : 'PC ' + m.d1) + (m.canal !== 1 ? ' c' + m.canal : '')).join(', ') : '—'; }
+function resumenPerfil(texto) {
+  try {
+    const c = cargarConfig(parseToml(texto), mod), g = c.grupoActual || grupoVista || 0;
+    return '<div class="resumen-perfil">' + [0, 1, 2, 3].map(i => {
+      const b = c.pedales[clavePedal(g, i)]; if (!b) return '';
+      const cab = b.modo === 2 ? ['↓', '↑'] : b.modo === 4 ? ['short', 'long'] : ['A', 'B'];
+      return '<div><b>' + PEDALES[i] + '</b> <span>' + cab[0] + '</span> ' + esc(textoMsgs(b.short)) + (b.modo === 0 && !b.long.length ? '' : ' <span>' + cab[1] + '</span> ' + esc(textoMsgs(b.long))) + '</div>';
+    }).join('') + '</div>';
+  } catch (e) { return ''; }
+}
+function dibujarPerfiles() {
+  const p = leerPerfiles(), nombres = Object.keys(p), conectado = !!(mod && memoria);
+  let activo = null;
+  if (conectado) for (const n of nombres) { try { if (igual(memoriaDePerfil(p[n]), memoria)) { activo = n; break; } } catch (e) { /* preset for another model */ } }
+  $('perfilActivo').textContent = !conectado ? '— (read the pedal first)' : activo || 'not saved as a preset';
+  $('tabPerfiles').innerHTML = nombres.length ? nombres.map(n => {
+    const q = encodeURIComponent(n), off = conectado ? '' : ' disabled';
+    return '<article class="tarjeta' + (n === activo ? ' activa' : '') + '"><h3><span>' + esc(n) + '</span>' + (n === activo ? '<span class="insignia">active</span>' : '') + '</h3>' + (conectado ? resumenPerfil(p[n]) : '') +
+      '<div class="acciones"><button class="primario" data-pn="' + q + '" data-a="aplicar"' + off + '>Use on the pedal</button>' +
+      '<button data-pn="' + q + '" data-a="cargar"' + off + '>Edit</button><button data-pn="' + q + '" data-a="bajar">Export</button><button class="peligro" data-pn="' + q + '" data-a="borrar">Delete</button></div></article>';
+  }).join('') : '<p class="nota">You have no saved presets yet. Set up the buttons the way you like, then save them with a name.</p>';
+}
+function cargarTexto(texto, origen) {
+  if (!mod) { estado('Read the pedal first, so the page knows the model.', 'aviso', 'resToml'); return; }
+  try {
+    const nueva = cargarConfig(parseToml(texto), mod);
+    const base = mezclar(desdeMem(mod, memoria), nueva);
+    cfg = base; dibujarEditor();
+    estado(origen + ' loaded into the editor. Nothing has been saved to the pedal yet: use “Review changes”.', 'ok', 'resToml');
+  } catch (e) { estado('Could not load it: ' + e.message, 'error', 'resToml'); }
+}
+$('btnGuardarPerfil').onclick = () => {
+  const n = $('nomPerfil').value.trim(); if (!n) { estado('Please type a name for the preset.', 'aviso', 'resToml'); return; }
+  const p = leerPerfiles(); p[n] = aToml(mod, cfg, memoria); guardarPerfiles(p); dibujarPerfiles(); estado('Preset “' + n + '” saved in this browser.', 'ok', 'resToml');
+};
+$('tabPerfiles').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const n = decodeURIComponent(b.dataset.pn), p = leerPerfiles();
+  if (b.dataset.a === 'cargar') cargarTexto(p[n], 'Preset “' + n + '”');
+  if (b.dataset.a === 'aplicar') { cargarTexto(p[n], 'Preset “' + n + '”'); $('btnPrevia').click(); }
+  if (b.dataset.a === 'bajar') bajarArchivo(n.replace(/[^\w-]+/g, '_') + '.toml', p[n], 'text/plain');
+  if (b.dataset.a === 'borrar') { delete p[n]; guardarPerfiles(p); dibujarPerfiles(); }
+});
+$('btnTomlVer').onclick = () => { $('txtToml').value = aToml(mod, cfg, memoria); };
+$('btnTomlAplicar').onclick = () => cargarTexto($('txtToml').value, 'The text');
+$('btnTomlBajar').onclick = () => bajarArchivo(mod.clave + '-' + marcaTiempo() + '.toml', aToml(mod, cfg, memoria), 'text/plain');
+$('archivoToml').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; const t = await f.text(); $('txtToml').value = t; cargarTexto(t, f.name); };
+dibujarPerfiles(); dibujarRespaldos();
+
+// ---- live monitor ----
+function iniciarMonitor(entrada) {
+  if (entradaActual) entradaActual.onmidimessage = null;
+  entradaActual = entrada;
+  entrada.onmidimessage = ev => {
+    if (!monitorActivo) return;
+    const d = Array.from(ev.data); if (d[0] === 0xF0 || d[0] >= 0xF8) return;
+    const tipo = d[0] & 0xF0, ch = (d[0] & 15) + 1;
+    const t = tipo === 0xB0 ? 'CC ' + d[1] + ' = ' + d[2] : tipo === 0xC0 ? 'PC ' + d[1] : tipo === 0x90 ? 'note ' + d[1] + ' (' + d[2] + ')' : tipo === 0x80 ? 'note off ' + d[1] : d.map(x => x.toString(16)).join(' ');
+    const v = $('vivo'); v.textContent = new Date().toLocaleTimeString() + '  channel ' + ch + '  ' + t + '\n' + v.textContent.split('\n').slice(0, 39).join('\n');
+  };
+}
+$('btnMonitor').onclick = e => { monitorActivo = !monitorActivo; e.target.textContent = monitorActivo ? 'Pause' : 'Resume'; };
+$('btnLimpiar').onclick = () => { $('vivo').textContent = ''; };
+
+// ---- startup: everything is defined; first draw of steps, LED and display ----
+dibujarTablaLibreria(); setInterval(dibujarPasos, 300); dibujarPasos();
+</script>
+</body>
+</html>
