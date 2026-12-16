@@ -1,3 +1,15 @@
+<p align="center">
+  <img src=".github/banner.svg" width="100%" alt="Choco Editor: unofficial Web MIDI browser editor for the M-VAVE Chocolate footswitch">
+</p>
+
+<p align="center">
+  <a href="https://raveneibu.github.io/"><img src="https://img.shields.io/badge/SIG--01-Audio_%26_MIDI-FFB000?style=flat-square&labelColor=0D1117" alt="SIG-01"></a>
+  <img src="https://img.shields.io/badge/platform-Web_Browser-2A313C?style=flat-square&labelColor=0D1117" alt="Platform">
+  <img src="https://img.shields.io/badge/stack-HTML_%C2%B7_Web_MIDI-2A313C?style=flat-square&labelColor=0D1117" alt="Stack">
+  <img src="https://img.shields.io/github/license/RavenEibu/choco-editor?style=flat-square&labelColor=0D1117&color=2A313C" alt="License">
+  <a href="https://raveneibu.github.io/choco-editor/"><img src="https://img.shields.io/badge/live-open_web_app-3FD66B?style=flat-square&labelColor=0D1117" alt="Live Web App"></a>
+</p>
+
 # Choco Editor
 
 An unofficial, free web page to change what the footswitches of the **M-VAVE Chocolate** MIDI pedal do.
@@ -74,3 +86,7 @@ See [PROTOCOL.md](PROTOCOL.md) for the SysEx messages and the memory map, and fo
 Based on the reverse-engineering work and code of `chocolate-cli` (GPL-3.0). Written with the help of AI (Claude, by Anthropic).
 MIDI values in the effect picker come from the public manuals of each maker (linked in the page): check your own device’s manual,
 because they can change with firmware updates.
+
+---
+
+Part of **[The Bench by @RavenEibu](https://raveneibu.github.io/)** · Support open-source work via **[Ko-fi](https://ko-fi.com/raveneibu)** (USD) or **[Cafecito](https://cafecito.app/raveneibu)** (AR).
