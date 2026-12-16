@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://raveneibu.github.io/"><img src="https://img.shields.io/badge/SIG--01-Audio_%26_MIDI-FFB000?style=flat-square&labelColor=0D1117" alt="SIG-01"></a>
-  <img src="https://img.shields.io/badge/platform-Web_Browser-2A313C?style=flat-square&labelColor=0D1117" alt="Platform">
-  <img src="https://img.shields.io/badge/stack-HTML_%C2%B7_Web_MIDI-2A313C?style=flat-square&labelColor=0D1117" alt="Stack">
-  <img src="https://img.shields.io/github/license/RavenEibu/choco-editor?style=flat-square&labelColor=0D1117&color=2A313C" alt="License">
-  <a href="https://raveneibu.github.io/choco-editor/"><img src="https://img.shields.io/badge/live-open_web_app-3FD66B?style=flat-square&labelColor=0D1117" alt="Live Web App"></a>
+  <a href="https://raveneibu.github.io/"><img src="https://img.shields.io/badge/SIG--01-Audio_%26_MIDI-50FF60?style=flat-square&labelColor=0A0604" alt="SIG-01"></a>
+  <img src="https://img.shields.io/badge/platform-Web_Browser-3B2318?style=flat-square&labelColor=0A0604" alt="Platform">
+  <img src="https://img.shields.io/badge/stack-HTML_%C2%B7_Web_MIDI-3B2318?style=flat-square&labelColor=0A0604" alt="Stack">
+  <img src="https://img.shields.io/github/license/RavenEibu/choco-editor?style=flat-square&labelColor=0A0604&color=3B2318" alt="License">
+  <a href="https://raveneibu.github.io/choco-editor/"><img src="https://img.shields.io/badge/live-open_web_app-50FF60?style=flat-square&labelColor=0A0604" alt="Live Web App"></a>
 </p>
 
 # Choco Editor
