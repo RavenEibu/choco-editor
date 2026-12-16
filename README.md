@@ -1,5 +1,11 @@
 <p align="center">
-  <img src=".github/banner.svg" width="100%" alt="Choco Editor: unofficial Web MIDI browser editor for the M-VAVE Chocolate footswitch">
+  <a href="https://raveneibu.github.io/#project-choco-editor">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset=".github/banner-light.png">
+      <img src=".github/banner-dark.png" width="100%" alt="Choco Editor: unofficial Web MIDI browser editor for the M-VAVE Chocolate footswitch">
+    </picture>
+  </a>
 </p>
 
 <p align="center">
@@ -89,4 +95,4 @@ because they can change with firmware updates.
 
 ---
 
-Part of **[The Bench by @RavenEibu](https://raveneibu.github.io/)** · Support open-source work via **[Ko-fi](https://ko-fi.com/raveneibu)** (USD) or **[Cafecito](https://cafecito.app/raveneibu)** (AR).
+Built by **Agustín Arce Martínez** (`@RavenEibu`) · **[Portfolio & CV](https://raveneibu.github.io/)** · Support via **[Ko-fi](https://ko-fi.com/raveneibu)** (USD) or **[Cafecito](https://cafecito.app/raveneibu)** (ARS).
