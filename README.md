@@ -1,10 +1,6 @@
 <p align="center">
   <a href="https://raveneibu.github.io/#project-choco-editor">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
-      <source media="(prefers-color-scheme: light)" srcset=".github/banner-light.png">
-      <img src=".github/banner-dark.png" width="100%" alt="Choco Editor: unofficial Web MIDI browser editor for the M-VAVE Chocolate footswitch">
-    </picture>
+    <img src=".github/banner.png" width="100%" alt="Choco Editor: unofficial editor to set up the M-VAVE Chocolate MIDI pedal from the browser">
   </a>
 </p>
 
